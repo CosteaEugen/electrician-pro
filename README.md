@@ -2,18 +2,13 @@
 
 PWA (React + TypeScript + Tailwind + Vite) for electricians in Belgium. Interface: Romanian / French, dark / light.
 
-## Status (stages)
-| Stage | Content | State |
-|---|---|---|
-| 1 | Setup, UI, navigation, dashboard, responsive layout, PWA | done |
-| 2 | Time tracking, automatic calculations, calendar, history, CSV | done |
-| 3 | Materials, tools, tomorrow preparation | not started |
-| 4 | Notifications, offline sync (Supabase) | not started |
-| 5 | Technical calculator + manufacturer documentation | not started |
-| 6 | PDF / Excel reports, final testing | not started |
+## Status
+All six stages are implemented: dashboard, time tracking (+calendar, history), materials / tools / tomorrow preparation, reminders, offline storage + optional Supabase sync, technical calculator with sourced records, PDF / Excel / CSV reports.
 
-Navigation entries for stages 3–6 open a screen stating the module is not built yet.
-Data lives in IndexedDB on the device (works offline). `supabase/schema.sql` already contains the full schema + RLS for later stages; it is not connected yet.
+* Data lives in IndexedDB on the device and works offline. Supabase (login + sync) is optional: apply `supabase/schema.sql`, then enter the project URL and anon key in *Settings* (or set `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`).
+* Sync = pull then push per table, last-writer-wins on `updatedAt`, client UUIDs + upsert (no duplicates), server-side `synced_at` so offline devices catch up. **Not yet tested against a live Supabase project** (the build environment had no access) – test with a free project first.
+* Reminders: in the Android app they are scheduled natively (work even when the app is closed). In a browser/PWA they only fire while the app is open.
+* Technical calculator: **ships with no manufacturer values**. Every record must be entered from the official manual with document, page and revision; without a matching exact model + generation record the app shows `INFORMATIONS TECHNIQUES INSUFFISANTES`. Values are never derived from inverter power.
 
 ## Setup
 ```bash

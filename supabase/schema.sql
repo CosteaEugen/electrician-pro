@@ -1,13 +1,20 @@
--- ELECTRICIAN PRO – Supabase schema (apply in SQL editor). Sync client arrives in Stage 4.
--- All ids are client-generated UUIDs => upserts cannot create duplicates when syncing.
+-- ELECTRICIAN PRO – Supabase schema. Apply once in Supabase > SQL Editor.
+-- Rules: ids are client-generated UUIDs (upsert => no duplicates when syncing);
+-- every row belongs to one user and is protected by Row Level Security;
+-- `synced_at` is set by the SERVER on every write so devices that were offline can still pull each other's changes.
+
 create extension if not exists "pgcrypto";
 
+create or replace function public.touch_synced_at() returns trigger language plpgsql as $$
+begin new.synced_at := now(); return new; end $$;
+
 create table public.user_settings (
-  user_id uuid primary key references auth.users on delete cascade,
+  user_id uuid primary key references auth.users on delete cascade default auth.uid(),
   lang text not null default 'ro' check (lang in ('ro','fr')),
   theme text not null default 'dark' check (theme in ('dark','light')),
-  reminders jsonb not null default '{"evening_materials":"18:00","evening_tools":"20:00","morning":"07:00","end_of_day":"16:30","friday_review":"15:00"}',
-  updated_at timestamptz not null default now()
+  reminders jsonb not null default '[]',
+  updated_at timestamptz not null default now(),
+  synced_at timestamptz not null default now()
 );
 
 create table public.time_entries (
@@ -15,82 +22,99 @@ create table public.time_entries (
   user_id uuid not null references auth.users on delete cascade default auth.uid(),
   work_date date not null,
   chantier text not null default '',
-  green_arrival time, green_departure time,
-  chantier_arrival time, chantier_departure time, end_of_day time,
+  green_arrival time, green_departure time, chantier_arrival time, chantier_departure time, end_of_day time,
   break_min integer not null default 0 check (break_min >= 0),
   notes text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  deleted_at timestamptz
+  deleted_at timestamptz,
+  synced_at timestamptz not null default now()
 );
 create index on public.time_entries (user_id, work_date);
+create index on public.time_entries (user_id, synced_at);
 
-create table public.preparations (            -- "Tomorrow preparation" (one per day)
-  id uuid primary key,
+-- one preparation per user and working day (chantier name + notes)
+create table public.preps (
   user_id uuid not null references auth.users on delete cascade default auth.uid(),
-  for_date date not null, chantier text not null default '', notes text not null default '',
-  updated_at timestamptz not null default now(), deleted_at timestamptz,
-  unique (user_id, for_date)
+  for_date date not null,
+  chantier text not null default '',
+  notes text not null default '',
+  updated_at timestamptz not null default now(),
+  synced_at timestamptz not null default now(),
+  primary key (user_id, for_date)
 );
 
-create table public.materials (
+-- materials, tools and documents to bring (kind), belonging to a preparation day
+create table public.prep_items (
   id uuid primary key,
   user_id uuid not null references auth.users on delete cascade default auth.uid(),
-  preparation_id uuid references public.preparations on delete cascade,
+  kind text not null check (kind in ('material','tool','doc')),
+  for_date date not null,
   name text not null,
-  quantity integer check (quantity is null or quantity > 0),          -- optional, pieces OR packages only
-  quantity_unit text check (quantity_unit in ('pcs','package')),      -- no metres/kg by design
+  quantity integer check (quantity is null or quantity > 0),            -- optional
+  quantity_unit text check (quantity_unit in ('pcs','package')),        -- pieces or packages only, by design
   prepared boolean not null default false,
-  updated_at timestamptz not null default now(), deleted_at timestamptz,
-  check ((quantity is null) = (quantity_unit is null))
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  synced_at timestamptz not null default now(),
+  check ((quantity is null) = (quantity_unit is null)),
+  check (kind = 'material' or quantity is null),
+  foreign key (user_id, for_date) references public.preps (user_id, for_date) on delete cascade
 );
+create index on public.prep_items (user_id, for_date);
+create index on public.prep_items (user_id, synced_at);
 
-create table public.tools (
+create table public.saved_lists (
   id uuid primary key,
   user_id uuid not null references auth.users on delete cascade default auth.uid(),
-  preparation_id uuid references public.preparations on delete cascade,
-  name text not null, prepared boolean not null default false,
-  updated_at timestamptz not null default now(), deleted_at timestamptz
+  kind text not null check (kind in ('material','tool','doc')),
+  name text not null,
+  items jsonb not null default '[]',
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  synced_at timestamptz not null default now()
 );
 
-create table public.prep_documents (          -- documents to bring
+-- Technical calculator records (Stage 5). Every record carries its source document, page and revision.
+create table public.tech_records (
   id uuid primary key,
   user_id uuid not null references auth.users on delete cascade default auth.uid(),
-  preparation_id uuid references public.preparations on delete cascade,
-  name text not null, prepared boolean not null default false,
-  updated_at timestamptz not null default now(), deleted_at timestamptz
+  manufacturer text not null, model text not null, generation text not null default '',
+  section text not null check (section in ('grid','eps','battery')),
+  data jsonb not null,
+  source_doc text not null, source_page text not null, source_revision text not null,
+  verification text not null default 'pending' check (verification in ('pending','verified')),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  synced_at timestamptz not null default now()
 );
+create index on public.tech_records (user_id, manufacturer, model);
 
-create table public.saved_lists (             -- frequently used material / tool lists
-  id uuid primary key,
-  user_id uuid not null references auth.users on delete cascade default auth.uid(),
-  kind text not null check (kind in ('materials','tools')),
-  name text not null, items jsonb not null default '[]',
-  updated_at timestamptz not null default now(), deleted_at timestamptz
-);
-
-create table public.documents (               -- user files (storage bucket "documents")
-  id uuid primary key,
-  user_id uuid not null references auth.users on delete cascade default auth.uid(),
-  title text not null, storage_path text not null, created_at timestamptz not null default now()
-);
-
-create table public.tech_docs (               -- manufacturer documentation index (Stage 5)
+-- Files (job documents, manuals). Binary files go to Storage bucket "documents" (create it, private).
+create table public.documents (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users on delete cascade default auth.uid(),
-  manufacturer text not null, model text not null, generation text,
-  title text not null, revision text, source_url text, storage_path text,
+  title text not null, storage_path text not null,
+  tech_record_id uuid references public.tech_records on delete set null,
   created_at timestamptz not null default now()
 );
 
--- Row Level Security: every row is visible/editable only by its owner.
+-- Row Level Security + server-side synced_at trigger on every table
 do $$
 declare t text;
 begin
-  foreach t in array array['time_entries','preparations','materials','tools','prep_documents','saved_lists','documents','tech_docs'] loop
+  foreach t in array array['user_settings','time_entries','preps','prep_items','saved_lists','tech_records','documents'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy "owner all" on public.%I for all using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
   end loop;
+  foreach t in array array['user_settings','time_entries','preps','prep_items','saved_lists','tech_records'] loop
+    execute format('create trigger touch before insert or update on public.%I for each row execute function public.touch_synced_at()', t);
+  end loop;
 end $$;
-alter table public.user_settings enable row level security;
-create policy "owner all" on public.user_settings for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Storage policy for the private "documents" bucket: each user only touches the folder named after their user id.
+-- (Create the bucket in the dashboard first.)
+create policy "documents owner" on storage.objects for all to authenticated
+  using (bucket_id = 'documents' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'documents' and (storage.foldername(name))[1] = auth.uid()::text);

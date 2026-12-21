@@ -13,8 +13,4 @@ export function entriesToCsv(list: TimeEntry[]): string {
   // ';' separator + BOM: opens correctly in Belgian-locale Excel
   return '\ufeff' + [head, ...rows].map(r => r.map(esc).join(';')).join('\r\n')
 }
-export function downloadFile(name: string, content: string, mime = 'text/csv;charset=utf-8') {
-  const url = URL.createObjectURL(new Blob([content], { type: mime }))
-  const a = document.createElement('a'); a.href = url; a.download = name
-  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
-}
+export { downloadFile } from './files'

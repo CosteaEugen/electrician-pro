@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useI18n } from './lib/i18n'
 import { NAV } from './nav'
@@ -6,10 +6,16 @@ import Dashboard from './pages/Dashboard'
 import Time from './pages/Time'
 import History from './pages/History'
 import Settings from './pages/Settings'
-import Soon from './pages/Soon'
+import ItemsPage from './pages/ItemsPage'
+import Tomorrow from './pages/Tomorrow'
+import Calc from './pages/Calc'
+import { useReminderEngine } from './lib/useReminders'
+import { startAutoSync } from './lib/sync'
 
 export default function App() {
   const { t } = useI18n()
+  useReminderEngine()
+  useEffect(() => startAutoSync(), [])
   const [menu, setMenu] = useState(false)
   const loc = useLocation()
   const cur = NAV.find(n => n.path === loc.pathname) ?? NAV[0]
@@ -20,7 +26,6 @@ export default function App() {
       <span aria-hidden className="w-6 text-center text-lg">{n.icon}</span>{t[n.key]}
     </NavLink>
   )
-  const soon = (path: string) => { const n = NAV.find(x => x.path === path)!; return <Soon stage={n.stage!} title={t[n.key]} /> }
 
   return (
     <div className="min-h-screen lg:flex">
@@ -39,10 +44,10 @@ export default function App() {
             <Route path="/time" element={<Time />} />
             <Route path="/history" element={<History />} />
             <Route path="/settings" element={<Settings />} />
-            <Route path="/materials" element={soon('/materials')} />
-            <Route path="/tools" element={soon('/tools')} />
-            <Route path="/tomorrow" element={soon('/tomorrow')} />
-            <Route path="/calc" element={soon('/calc')} />
+            <Route path="/materials" element={<ItemsPage kind="material" />} />
+            <Route path="/tools" element={<ItemsPage kind="tool" />} />
+            <Route path="/tomorrow" element={<Tomorrow />} />
+            <Route path="/calc" element={<Calc />} />
             <Route path="*" element={<Dashboard />} />
           </Routes>
         </main>

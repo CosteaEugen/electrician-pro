@@ -1,4 +1,6 @@
 import { useI18n } from '../lib/i18n'
+import NotificationSettings from '../components/NotificationSettings'
+import CloudSettings from '../components/CloudSettings'
 
 export default function Settings() {
   const { t, lang, setLang, theme, setTheme } = useI18n()
@@ -13,6 +15,8 @@ export default function Settings() {
         <Seg value={lang} set={setLang} opts={[['ro', 'Română'], ['fr', 'Français']]} /></div>
       <div className="card"><div className="h-sec">{t.theme}</div>
         <Seg value={theme} set={setTheme} opts={[['dark', t.dark], ['light', t.light]]} /></div>
+      <NotificationSettings />
+      <CloudSettings />
       <p className="text-xs text-slate-500">{t.offlineNote}</p>
     </div>
   )

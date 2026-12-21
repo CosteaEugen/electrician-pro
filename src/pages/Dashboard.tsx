@@ -4,6 +4,9 @@ import ActionPanel from '../components/ActionPanel'
 import { useEntries, useNow, nowMin } from '../lib/hooks'
 import { fmtDate, fmtDur, phaseOf, sumTotals } from '../lib/time'
 import { NAV } from '../nav'
+import { useItems } from '../lib/hooks2'
+import { loadReminders, nextReminders } from '../lib/notify'
+import { addDays } from '../lib/time'
 
 export default function Dashboard() {
   const { t } = useI18n()
@@ -14,6 +17,11 @@ export default function Dashboard() {
   const current = open ?? entries[entries.length - 1]
   const phase = phaseOf(open ?? (entries.length ? entries[entries.length - 1] : undefined))
   const total = sumTotals(entries, nowMin(now))
+  const tmr = addDays(today, 1)
+  const prepItems = useItems(null, tmr)
+  const todoMat = prepItems.filter(i => i.kind === 'material' && !i.prepared)
+  const todoAll = prepItems.filter(i => !i.prepared)
+  const upcoming = nextReminders(loadReminders(), now, 3)
   const dateStr = now.toLocaleDateString(t.locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
   return (
@@ -31,9 +39,15 @@ export default function Dashboard() {
       </div>
       <ActionPanel />
       <div className="grid gap-3 sm:grid-cols-3">
-        {([['dashMaterials', 'stage3'], ['dashTasks', 'stage3'], ['dashNotif', 'stage4']] as const).map(([h, s]) => (
-          <div key={h} className="card"><div className="h-sec">{t[h]}</div><p className="text-sm text-slate-500">{t[s]}</p></div>
-        ))}
+        <Link to="/tomorrow" className="card block hover:border-volt"><div className="h-sec">{t.dashMaterials}</div>
+          {todoMat.length === 0 ? <p className="text-sm text-slate-500">{prepItems.some(i => i.kind === 'material') ? `✓ ${t.allDone}` : t.nothingToPrepare}</p> : (
+            <ul className="space-y-1 text-sm">{todoMat.slice(0, 5).map(i => <li key={i.id} className="truncate">• {i.name}{i.qty ? ` – ${t.qtyText(i.qty, i.unit!)}` : ''}</li>)}
+              {todoMat.length > 5 && <li className="text-slate-500">+{todoMat.length - 5}</li>}</ul>)}</Link>
+        <Link to="/tomorrow" className="card block hover:border-volt"><div className="h-sec">{t.dashTasks}</div>
+          <p className="text-sm">{prepItems.length === 0 ? t.noItemsYet : todoAll.length === 0 ? `✓ ${t.allDone}` : t.unfinishedN(todoAll.length)}</p></Link>
+        <Link to="/settings" className="card block hover:border-volt"><div className="h-sec">{t.dashNotif}</div>
+          {upcoming.length === 0 ? <p className="text-sm text-slate-500">{t.noNotifs}</p> : (
+            <ul className="space-y-1 text-sm">{upcoming.map(u => <li key={u.id}><b className="tabular-nums">{u.at.toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' })}</b> {u.at.getDate() === now.getDate() ? t.today_ : u.at.toLocaleDateString(t.locale, { weekday: 'short' })} – {u.id === 'friday' ? t.rem_friday : (t[`rem_${u.id}` as 'rem_materials'] as string)}</li>)}</ul>)}</Link>
       </div>
       <div>
         <div className="h-sec">{t.quickAccess}</div>

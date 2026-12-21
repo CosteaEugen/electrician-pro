@@ -1,17 +1,34 @@
 import Dexie, { type Table } from 'dexie'
-import type { TimeEntry } from './types'
+import type { TimeEntry, Item, Prep, SavedList, TechRecord } from './types'
 import { fmtDate, fmtTime, phaseOf, type Phase } from './time'
 
 class AppDB extends Dexie {
   entries!: Table<TimeEntry, string>
+  items!: Table<Item, string>
+  preps!: Table<Prep, string>
+  lists!: Table<SavedList, string>
+  tech!: Table<TechRecord, string>
   constructor() {
     super('electrician-pro')
     this.version(1).stores({ entries: 'id, date, updatedAt' })
+    this.version(2).stores({
+      entries: 'id, date, updatedAt',
+      items: 'id, kind, forDate, updatedAt',
+      preps: 'forDate, updatedAt',
+      lists: 'id, kind, updatedAt',
+    })
+    this.version(3).stores({
+      entries: 'id, date, updatedAt',
+      items: 'id, kind, forDate, updatedAt',
+      preps: 'forDate, updatedAt',
+      lists: 'id, kind, updatedAt',
+      tech: 'id, manufacturer, model, updatedAt',
+    })
   }
 }
 export const db = new AppDB()
 
-const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`)
+export const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`)
 
 export const live = (list: TimeEntry[]) => list.filter(e => !e.deletedAt)
 export const entriesBetween = async (from: string, to: string) =>
