@@ -6,7 +6,7 @@ export const NAV: NavItem[] = [
   { path: '/materials', key: 'nav_materials', icon: '▣' },
   { path: '/tools', key: 'nav_tools', icon: '🔧' },
   { path: '/tomorrow', key: 'nav_tomorrow', icon: '☑' },
-  { path: '/calc', key: 'nav_calc', icon: '⚡' },
+  { path: '/ohm', key: 'nav_ohm', icon: 'Ω' },
   { path: '/history', key: 'nav_history', icon: '▤' },
   { path: '/settings', key: 'nav_settings', icon: '⚙' },
 ]

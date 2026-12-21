@@ -8,7 +8,7 @@ import History from './pages/History'
 import Settings from './pages/Settings'
 import ItemsPage from './pages/ItemsPage'
 import Tomorrow from './pages/Tomorrow'
-import Calc from './pages/Calc'
+import Ohm from './pages/Ohm'
 import { useReminderEngine } from './lib/useReminders'
 import { startAutoSync } from './lib/sync'
 
@@ -47,7 +47,7 @@ export default function App() {
             <Route path="/materials" element={<ItemsPage kind="material" />} />
             <Route path="/tools" element={<ItemsPage kind="tool" />} />
             <Route path="/tomorrow" element={<Tomorrow />} />
-            <Route path="/calc" element={<Calc />} />
+            <Route path="/ohm" element={<Ohm />} />
             <Route path="*" element={<Dashboard />} />
           </Routes>
         </main>

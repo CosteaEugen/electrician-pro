@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Table } from 'dexie'
 import { db } from './db'
 import { getClient } from './supabase'
-import type { Item, Prep, SavedList, TechRecord, TimeEntry } from './types'
+import type { Item, Prep, SavedList, TimeEntry } from './types'
 
 type Row = Record<string, unknown>
 const iso = (ms?: number) => (ms ? new Date(ms).toISOString() : null)
@@ -35,17 +35,6 @@ export const prepFromRemote = (r: Row): Prep => ({ forDate: String(r.for_date), 
 export const listToRemote = (l: SavedList, uid: string): Row => ({ id: l.id, user_id: uid, kind: l.kind, name: l.name, items: l.items, updated_at: iso(l.updatedAt), deleted_at: iso(l.deletedAt) })
 export const listFromRemote = (r: Row): SavedList => ({ id: String(r.id), kind: r.kind as SavedList['kind'], name: String(r.name), items: (r.items as SavedList['items']) ?? [], updatedAt: ms(r.updated_at) ?? 0, deletedAt: ms(r.deleted_at) })
 
-export const techToRemote = (r: TechRecord, uid: string): Row => {
-  const { id, manufacturer, model, generation, section, sourceDoc, sourcePage, sourceRevision, verification, updatedAt, deletedAt, ...data } = r
-  return { id, user_id: uid, manufacturer, model, generation, section, data, source_doc: sourceDoc, source_page: sourcePage, source_revision: sourceRevision,
-    verification, updated_at: iso(updatedAt), deleted_at: iso(deletedAt) }
-}
-export const techFromRemote = (r: Row): TechRecord => ({
-  ...(r.data as object), id: String(r.id), manufacturer: String(r.manufacturer), model: String(r.model), generation: String(r.generation ?? ''), section: r.section as TechRecord['section'],
-  sourceDoc: String(r.source_doc), sourcePage: String(r.source_page), sourceRevision: String(r.source_revision), verification: r.verification as TechRecord['verification'],
-  updatedAt: ms(r.updated_at) ?? 0, deletedAt: ms(r.deleted_at),
-} as TechRecord)
-
 /** Last-writer-wins: apply a remote row only if the local copy is missing or older. */
 export const shouldApply = (localUpdatedAt: number | undefined, remoteUpdatedAt: number) => localUpdatedAt === undefined || remoteUpdatedAt > localUpdatedAt
 
@@ -62,7 +51,6 @@ export const SPECS: Spec[] = [
       const { error } = await c.from('preps').upsert(dates.map(d => ({ user_id: uid, for_date: d })), { onConflict: 'user_id,for_date', ignoreDuplicates: true })
       if (error) throw error
     } },
-  { name: 'tech', remote: 'tech_records', table: () => db.tech, conflict: 'id', keyOf: l => l.id, toRemote: techToRemote, fromRemote: techFromRemote },
   { name: 'lists', remote: 'saved_lists', table: () => db.lists, conflict: 'id', keyOf: l => l.id, toRemote: listToRemote, fromRemote: listFromRemote },
 ]
 export const registerSpec = (s: Spec) => { if (!SPECS.some(x => x.name === s.name)) SPECS.push(s) }
@@ -121,7 +109,7 @@ export function syncAll(): Promise<SyncResult> {
 export function startAutoSync() {
   let timer: ReturnType<typeof setTimeout> | undefined
   const later = (d = 3000) => { clearTimeout(timer); timer = setTimeout(() => { void syncAll() }, d) }
-  const tables = [db.entries, db.items, db.preps, db.lists, db.tech] as Table<any, any>[]
+  const tables = [db.entries, db.items, db.preps, db.lists] as Table<any, any>[]
   const hooks = tables.map(t => { const f = () => later(); t.hook('creating', f); t.hook('updating', f); return [t, f] as const })
   const onOnline = () => later(500), onVis = () => document.visibilityState === 'visible' && later(500)
   window.addEventListener('online', onOnline); document.addEventListener('visibilitychange', onVis)

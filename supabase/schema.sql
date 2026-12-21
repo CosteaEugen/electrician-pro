@@ -76,27 +76,11 @@ create table public.saved_lists (
   synced_at timestamptz not null default now()
 );
 
--- Technical calculator records (Stage 5). Every record carries its source document, page and revision.
-create table public.tech_records (
-  id uuid primary key,
-  user_id uuid not null references auth.users on delete cascade default auth.uid(),
-  manufacturer text not null, model text not null, generation text not null default '',
-  section text not null check (section in ('grid','eps','battery')),
-  data jsonb not null,
-  source_doc text not null, source_page text not null, source_revision text not null,
-  verification text not null default 'pending' check (verification in ('pending','verified')),
-  updated_at timestamptz not null default now(),
-  deleted_at timestamptz,
-  synced_at timestamptz not null default now()
-);
-create index on public.tech_records (user_id, manufacturer, model);
-
 -- Files (job documents, manuals). Binary files go to Storage bucket "documents" (create it, private).
 create table public.documents (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users on delete cascade default auth.uid(),
   title text not null, storage_path text not null,
-  tech_record_id uuid references public.tech_records on delete set null,
   created_at timestamptz not null default now()
 );
 
@@ -104,11 +88,11 @@ create table public.documents (
 do $$
 declare t text;
 begin
-  foreach t in array array['user_settings','time_entries','preps','prep_items','saved_lists','tech_records','documents'] loop
+  foreach t in array array['user_settings','time_entries','preps','prep_items','saved_lists','documents'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy "owner all" on public.%I for all using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
   end loop;
-  foreach t in array array['user_settings','time_entries','preps','prep_items','saved_lists','tech_records'] loop
+  foreach t in array array['user_settings','time_entries','preps','prep_items','saved_lists'] loop
     execute format('create trigger touch before insert or update on public.%I for each row execute function public.touch_synced_at()', t);
   end loop;
 end $$;

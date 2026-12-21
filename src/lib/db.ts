@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { TimeEntry, Item, Prep, SavedList, TechRecord } from './types'
+import type { TimeEntry, Item, Prep, SavedList } from './types'
 import { fmtDate, fmtTime, phaseOf, type Phase } from './time'
 
 class AppDB extends Dexie {
@@ -7,7 +7,6 @@ class AppDB extends Dexie {
   items!: Table<Item, string>
   preps!: Table<Prep, string>
   lists!: Table<SavedList, string>
-  tech!: Table<TechRecord, string>
   constructor() {
     super('electrician-pro')
     this.version(1).stores({ entries: 'id, date, updatedAt' })
@@ -23,6 +22,13 @@ class AppDB extends Dexie {
       preps: 'forDate, updatedAt',
       lists: 'id, kind, updatedAt',
       tech: 'id, manufacturer, model, updatedAt',
+    })
+    this.version(4).stores({
+      entries: 'id, date, updatedAt',
+      items: 'id, kind, forDate, updatedAt',
+      preps: 'forDate, updatedAt',
+      lists: 'id, kind, updatedAt',
+      tech: null, // technical calculator removed
     })
   }
 }
