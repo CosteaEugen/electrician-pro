@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useI18n } from '../lib/i18n'
-import { allowedActions, pressAction, type ActionKind } from '../lib/db'
+import { FIELD_OF, pressAction, type ActionKind } from '../lib/db'
 import { phaseOf } from '../lib/time'
 import { useOpenEntry, useRecent } from '../lib/hooks'
 
@@ -20,12 +20,13 @@ export default function ActionPanel() {
   const [name, setName] = useState('')
   const [msg, setMsg] = useState<string | null>(null)
   const phase = phaseOf(open)
-  const allowed = allowedActions[phase]
   // while a chantier is open, the name field shows it
   const shown = open?.chantier && !name ? open.chantier : name
 
   const run = async (k: ActionKind) => {
-    const err = await pressAction(k, shown)
+    const existing = open?.[FIELD_OF[k]]
+    if (existing && !confirm(t.overwriteQ(existing))) return
+    const err = await pressAction(k, shown, Boolean(existing))
     setMsg(err ? t[err as 'errAction'] as string : null)
     if (!err && k === 'finishDay') setName('')
   }
@@ -47,7 +48,7 @@ export default function ActionPanel() {
       </div>
       <div className="grid grid-cols-2 gap-3">
         {ORDER.map(k => (
-          <button key={k} disabled={!allowed.includes(k)} onClick={() => run(k)}
+          <button key={k} onClick={() => run(k)}
             className={`btn min-h-[64px] text-base ${STYLE[k]} ${k === 'finishDay' ? 'col-span-2' : ''}`}>
             {t[`a_${k}` as 'a_startGreen']}
           </button>

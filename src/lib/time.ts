@@ -34,49 +34,56 @@ const diff = (a?: string, b?: string) => {
 }
 
 export interface Calc {
-  depot: number       // Green arrival -> Green departure
+  depot: number       // Green arrival -> Green departure (only when Green departure comes BEFORE the chantier arrival)
   travel: number      // Green departure -> Chantier arrival
   chantier: number    // Chantier arrival -> Chantier departure
   returnTravel: number// Chantier departure -> end of day
-  span: number        // first start -> end of day (gross)
-  total: number       // span - break (break deducted ONCE, travel never added twice)
+  outside: number     // when Green departure is AFTER the chantier (leaving the depot in the evening): everything outside the chantier
+  span: number        // earliest time -> latest time (gross)
+  total: number       // span - break (break deducted ONCE, nothing counted twice)
   open: boolean       // day not finished
   warnings: string[]
 }
 
 /**
- * Total = (end - start) - break. The segments (depot, travel, chantier, return)
- * are consecutive, non-overlapping slices of the same span, so nothing is counted twice,
- * and the break is subtracted only once from the total.
+ * Total = (latest time - earliest time) - break, whatever the order the times were entered in.
+ * Normal day (Green out -> chantier -> end): depot, travel, chantier and return are consecutive slices of the span.
+ * If "Green departure" is after the chantier (you leave the depot in the evening), the depot/travel split is not
+ * knowable, so everything outside the chantier is shown as one "outside" figure. The break is subtracted once.
  * nowMin: if given and the entry is open, the running total is computed up to "now".
  */
 export function calc(e: TimeEntry, nowMin?: number): Calc {
-  const start = toMin(e.greenArrival) ?? toMin(e.chantierArrival)
-  let end = toMin(e.endOfDay) ?? toMin(e.chantierDeparture)
+  const gA = toMin(e.greenArrival), gD = toMin(e.greenDeparture), cA = toMin(e.chantierArrival), cD = toMin(e.chantierDeparture), eod = toMin(e.endOfDay)
+  const all = [gA, gD, cA, cD, eod].filter((x): x is number => x !== undefined)
+  const start = all.length ? Math.min(...all) : undefined
+  let end = all.length ? Math.max(...all) : undefined
   const open = !e.endOfDay
   if (open && nowMin !== undefined && start !== undefined) end = Math.max(nowMin, end ?? 0)
   const span = start !== undefined && end !== undefined ? Math.max(0, end - start) : 0
   const total = Math.max(0, span - (e.breakMin || 0))
+  const sequential = !(gD !== undefined && cA !== undefined && gD > cA)
+  const chantier = diff(e.chantierArrival, e.chantierDeparture)
   const warnings: string[] = []
-  if (e.greenArrival && e.chantierArrival && !e.greenDeparture) warnings.push('missingGreenDeparture')
+  if (sequential && e.greenArrival && e.chantierArrival && !e.greenDeparture) warnings.push('missingGreenDeparture')
   if (e.chantierArrival && !e.chantierDeparture && e.endOfDay) warnings.push('missingChantierDeparture')
   return {
-    depot: diff(e.greenArrival, e.greenDeparture),
-    travel: diff(e.greenDeparture, e.chantierArrival),
-    chantier: diff(e.chantierArrival, e.chantierDeparture),
-    returnTravel: diff(e.chantierDeparture, e.endOfDay),
+    depot: sequential ? (e.greenDeparture ? diff(e.greenArrival, e.greenDeparture) : diff(e.greenArrival, e.chantierArrival)) : 0,
+    travel: sequential ? diff(e.greenDeparture, e.chantierArrival) : 0,
+    chantier,
+    returnTravel: sequential ? diff(e.chantierDeparture, e.endOfDay) : 0,
+    outside: sequential ? 0 : Math.max(0, span - chantier),
     span, total, open, warnings,
   }
 }
 
-/** Validate chronological order of the filled times. Returns error key or null. */
+/** Validate times. A departure can never be before its own arrival; other orders are allowed (e.g. leaving the depot in the evening). */
 export function validate(e: Pick<TimeEntry, 'greenArrival' | 'greenDeparture' | 'chantierArrival' | 'chantierDeparture' | 'endOfDay' | 'breakMin' | 'chantier'>): string | null {
-  const seq = [e.greenArrival, e.greenDeparture, e.chantierArrival, e.chantierDeparture, e.endOfDay]
-    .map(toMin).filter((x): x is number => x !== undefined)
-  for (let i = 1; i < seq.length; i++) if (seq[i] < seq[i - 1]) return 'errOrder'
-  if (seq.length === 0) return 'errNoTimes'
+  const [gA, gD, cA, cD, eod] = [e.greenArrival, e.greenDeparture, e.chantierArrival, e.chantierDeparture, e.endOfDay].map(toMin)
+  const all = [gA, gD, cA, cD, eod].filter((x): x is number => x !== undefined)
+  if (all.length === 0) return 'errNoTimes'
+  if ((gA !== undefined && gD !== undefined && gD < gA) || (cA !== undefined && cD !== undefined && cD < cA)) return 'errOrder'
   if (e.breakMin < 0) return 'errBreak'
-  if (seq.length >= 2 && e.breakMin > seq[seq.length - 1] - seq[0]) return 'errBreak'
+  if (all.length >= 2 && e.breakMin > Math.max(...all) - Math.min(...all)) return 'errBreak'
   return null
 }
 

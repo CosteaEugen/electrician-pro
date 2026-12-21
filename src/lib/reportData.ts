@@ -7,10 +7,10 @@ export interface Table { head: string[]; rows: Cell[][]; foot?: Cell[] }
 
 export function hoursTable(list: TimeEntry[], t: Dict): Table {
   const rows = list.map(e => { const c = calc(e); return [e.date, e.chantier, e.greenArrival ?? '', e.greenDeparture ?? '', e.chantierArrival ?? '', e.chantierDeparture ?? '', e.endOfDay ?? '',
-    e.breakMin, fmtDur(c.depot), fmtDur(c.travel), fmtDur(c.chantier), fmtDur(c.returnTravel), fmtDur(c.total)] })
+    e.breakMin, fmtDur(c.depot), fmtDur(c.travel), fmtDur(c.chantier), fmtDur(c.returnTravel), c.outside ? fmtDur(c.outside) : '', fmtDur(c.total)] })
   const total = list.reduce((s, e) => s + calc(e).total, 0)
-  return { head: [t.date, t.chantier, t.greenArrival, t.greenDeparture, t.chantierArrival, t.chantierDeparture, t.endOfDay, t.breakMin, t.depot, t.travel, t.atChantier, t.returnTravel, t.total],
-    rows, foot: ['', '', '', '', '', '', '', '', '', '', '', t.total, fmtDur(total)] }
+  return { head: [t.date, t.chantier, t.greenArrival, t.greenDeparture, t.chantierArrival, t.chantierDeparture, t.endOfDay, t.breakMin, t.depot, t.travel, t.atChantier, t.returnTravel, t.outside, t.total],
+    rows, foot: ['', '', '', '', '', '', '', '', '', '', '', '', t.total, fmtDur(total)] }
 }
 export function chantierTable(list: TimeEntry[], t: Dict): Table {
   const m = new Map<string, { min: number; days: Set<string> }>()

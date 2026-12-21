@@ -7,10 +7,11 @@ beforeEach(async () => { await db.entries.clear() })
 
 describe('time tracking flow', () => {
   it('runs a full day and keeps one entry', async () => {
-    expect(await pressAction('leaveGreen', '')).toBe('errAction')          // not allowed when idle
+    expect(await pressAction('leaveGreen', '')).toBe('errNoOpenDay')       // no day started yet
     expect(await pressAction('startGreen', '')).toBeNull()
-    expect(await pressAction('startGreen', '')).toBe('errAction')          // no duplicate start
+    expect(await pressAction('startGreen', '')).toBe('errAlreadySet')      // no silent overwrite
     expect(await pressAction('leaveGreen', '')).toBeNull()
+    expect(await pressAction('leaveGreen', '', true)).toBeNull()           // forced overwrite after user confirmation
     expect(await pressAction('startChantier', '')).toBe('errNeedChantier') // name required
     expect(await pressAction('startChantier', 'Dupont PV')).toBeNull()
     expect(await pressAction('finishChantier', '')).toBeNull()

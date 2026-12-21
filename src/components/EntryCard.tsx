@@ -26,7 +26,7 @@ export default function EntryCard({ e, onEdit }: { e: TimeEntry; onEdit: (e: Tim
       </div>
       <div className="mt-2">
         <Row l={t.depot} v={c.depot} /><Row l={t.travel} v={c.travel} /><Row l={t.atChantier} v={c.chantier} />
-        <Row l={t.returnTravel} v={c.returnTravel} /><Row l={t.breakMin} v={e.breakMin} />
+        <Row l={t.returnTravel} v={c.returnTravel} />{c.outside > 0 && <Row l={t.outside} v={c.outside} />}<Row l={t.breakMin} v={e.breakMin} />
       </div>
       {c.warnings.map(w => <p key={w} className="mt-2 text-xs text-amber-600 dark:text-amber-400">⚠ {t[w as 'missingGreenDeparture']}</p>)}
       {e.notes && <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{e.notes}</p>}

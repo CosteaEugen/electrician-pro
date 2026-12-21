@@ -27,8 +27,22 @@ describe('calc', () => {
     expect(calc({ ...base, greenArrival: '07:00', chantierArrival: '08:00' }).warnings).toContain('missingGreenDeparture')
   })
 })
+describe('calc with Green departure after the chantier', () => {
+  const e: TimeEntry = { ...base, greenArrival: '07:00', greenDeparture: '20:00', chantierArrival: '08:00', chantierDeparture: '17:00', breakMin: 60 }
+  it('total = 07:00..20:00 minus break; outside = span - chantier', () => {
+    const c = calc(e); expect(c.span).toBe(780); expect(c.total).toBe(720); expect(c.chantier).toBe(540); expect(c.outside).toBe(240)
+    expect(c.depot + c.travel + c.returnTravel).toBe(0)
+  })
+})
 describe('validate', () => {
-  it('rejects wrong order', () => expect(validate({ ...base, greenArrival: '09:00', endOfDay: '08:00' })).toBe('errOrder'))
+  it('rejects a departure before its own arrival', () => {
+    expect(validate({ ...base, greenArrival: '09:00', greenDeparture: '08:00' })).toBe('errOrder')
+    expect(validate({ ...base, chantierArrival: '09:00', chantierDeparture: '08:00' })).toBe('errOrder')
+  })
+  it('accepts Green 07:00 -> 20:00 with the chantier in between (leaving the depot in the evening)', () => {
+    expect(validate({ ...base, greenArrival: '07:00', greenDeparture: '20:00' })).toBeNull()
+    expect(validate({ ...base, greenArrival: '07:00', greenDeparture: '20:00', chantierArrival: '08:00', chantierDeparture: '17:00', endOfDay: '17:30', breakMin: 30 })).toBeNull()
+  })
   it('rejects empty', () => expect(validate(base)).toBe('errNoTimes'))
   it('rejects break longer than span', () => expect(validate({ ...base, greenArrival: '08:00', endOfDay: '09:00', breakMin: 90 })).toBe('errBreak'))
   it('accepts valid', () => expect(validate({ ...base, greenArrival: '08:00', endOfDay: '16:00', breakMin: 30 })).toBeNull())
