@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from '../lib/i18n'
-import { applySchedule, DEFAULT_REMINDERS, isNative, pendingCount, permission, requestPermission, sendTest, textOf, type Perm, type Reminder } from '../lib/notify'
+import { applySchedule, DEFAULT_REMINDERS, isNative, loadPrefs, pendingCount, permission, playSound, requestPermission, savePrefs, sendTest, textOf, type Perm, type Prefs, type Reminder, type SoundId } from '../lib/notify'
 import { useDefaultTexts, useReminderState } from '../lib/useReminders'
 
 export default function Notifications() {
@@ -8,6 +8,7 @@ export default function Notifications() {
   const [list, update] = useReminderState()
   const [perm, setPerm] = useState<Perm>('prompt'); const [count, setCount] = useState(0)
   const [msg, setMsg] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null)
+  const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
   const [draft, setDraft] = useState<{ text: string; time: string; days: number[] } | null>(null)
 
   const refresh = async () => { setPerm(await permission()); setCount(await pendingCount()) }
@@ -20,6 +21,7 @@ export default function Notifications() {
   }
   const change = (id: string, patch: Partial<Reminder>) => commit(list.map(r => (r.id === id ? { ...r, ...patch } : r)))
   const toggleDay = (r: Reminder, d: number) => change(r.id, { days: r.days.includes(d) ? r.days.filter(x => x !== d) : [...r.days, d].sort() })
+  const setPref = async (p: Prefs) => { setPrefs(p); savePrefs(p); await commit(list) }
   const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0] // Monday first, matches t.weekdays
 
   const DayChips = ({ days, on }: { days: number[]; on: (d: number) => void }) => (
@@ -44,6 +46,21 @@ export default function Notifications() {
         {err && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{err}</p>}
         <p className="text-xs text-slate-500">{isNative() ? t.notifLimitNative : t.notifLimitWeb}</p>
         {isNative() && <p className="text-xs text-slate-500">{t.notifTip}</p>}
+      </div>
+
+      <div className="card space-y-3">
+        <div className="h-sec">{t.soundTitle}</div>
+        <div><label htmlFor="snd">{t.soundLabel}</label>
+          <div className="flex gap-2">
+            <select id="snd" value={prefs.sound} onChange={e => { const sound = e.target.value as SoundId; playSound(sound); void setPref({ ...prefs, sound }) }}>
+              {(['chime', 'bell', 'alarm', 'none'] as SoundId[]).map(id => <option key={id} value={id}>{t[`snd_${id}` as 'snd_chime']}</option>)}</select>
+            <button className="btn-ghost shrink-0" disabled={prefs.sound === 'none'} onClick={() => playSound(prefs.sound)}>▶ {t.listen}</button></div></div>
+        <div className="flex items-center gap-3">
+          <button aria-pressed={prefs.vibration} aria-label={t.vibrationLabel} onClick={() => setPref({ ...prefs, vibration: !prefs.vibration })}
+            className={`h-8 w-14 shrink-0 rounded-full p-1 transition-colors ${prefs.vibration ? 'bg-emerald-500' : 'bg-slate-400'}`}>
+            <span className={`block h-6 w-6 rounded-full bg-white transition-transform ${prefs.vibration ? 'translate-x-6' : ''}`} /></button>
+          <span className="text-sm font-semibold">{t.vibrationLabel}</span></div>
+        <p className="text-xs text-slate-500">{t.soundNote}</p>
       </div>
 
       {list.map(r => (

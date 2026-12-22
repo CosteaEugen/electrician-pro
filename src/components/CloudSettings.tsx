@@ -14,10 +14,13 @@ export default function CloudSettings() {
   const [online, setOnline] = useState(navigator.onLine)
 
   useEffect(() => {
-    const c = getClient(); if (!c) { setSession(null); return }
-    c.auth.getSession().then(r => setSession(r.data.session))
-    const { data } = c.auth.onAuthStateChange((_e, s) => setSession(s))
-    return () => data.subscription.unsubscribe()
+    let unsub: (() => void) | undefined, dead = false
+    void getClient().then(c => {
+      if (dead) return; if (!c) { setSession(null); return }
+      c.auth.getSession().then(r => !dead && setSession(r.data.session))
+      unsub = c.auth.onAuthStateChange((_e, s) => setSession(s)).data.subscription.unsubscribe
+    })
+    return () => { dead = true; unsub?.() }
   }, [cfg])
   useEffect(() => {
     const s = () => setLast(Number(localStorage.getItem('ep.lastSync') || 0)), on = () => setOnline(true), off = () => setOnline(false)
@@ -26,7 +29,7 @@ export default function CloudSettings() {
   }, [])
 
   const auth = async (mode: 'in' | 'up') => {
-    const c = getClient(); if (!c) return
+    const c = await getClient(); if (!c) return
     setBusy(true); setMsg(null)
     const { data, error } = mode === 'in' ? await c.auth.signInWithPassword({ email, password: pw }) : await c.auth.signUp({ email, password: pw })
     setBusy(false)
@@ -66,7 +69,7 @@ export default function CloudSettings() {
           {!online && <p className="text-xs text-amber-600 dark:text-amber-400">{t.offlineNow}</p>}
           <div className="grid grid-cols-2 gap-2">
             <button className="btn-primary" disabled={busy} onClick={run}>{t.syncNow}</button>
-            <button className="btn-ghost" onClick={async () => { await getClient()?.auth.signOut() }}>{t.signOut}</button></div>
+            <button className="btn-ghost" onClick={async () => { await (await getClient())?.auth.signOut() }}>{t.signOut}</button></div>
         </>
       )}
       {msg && <p role="status" className="text-sm text-slate-600 dark:text-slate-300">{msg}</p>}

@@ -1,15 +1,15 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useI18n } from './lib/i18n'
 import { NAV } from './nav'
 import Dashboard from './pages/Dashboard'
-import Time from './pages/Time'
-import History from './pages/History'
-import Settings from './pages/Settings'
-import ItemsPage from './pages/ItemsPage'
-import Tomorrow from './pages/Tomorrow'
-import Ohm from './pages/Ohm'
-import Notifications from './pages/Notifications'
+const Time = lazy(() => import('./pages/Time'))
+const History = lazy(() => import('./pages/History'))
+const Settings = lazy(() => import('./pages/Settings'))
+const ItemsPage = lazy(() => import('./pages/ItemsPage'))
+const Tomorrow = lazy(() => import('./pages/Tomorrow'))
+const Ohm = lazy(() => import('./pages/Ohm'))
+const Notifications = lazy(() => import('./pages/Notifications'))
 import { useReminderEngine } from './lib/useReminders'
 import { startAutoSync } from './lib/sync'
 
@@ -40,6 +40,7 @@ export default function App() {
           <button className="btn-ghost lg:hidden" onClick={() => setMenu(true)} aria-label={t.menu}>☰ {t.menu}</button>
         </header>
         <main className="mx-auto w-full max-w-3xl flex-1 p-4 pb-28 lg:pb-8">
+          <Suspense fallback={<p className="p-4 text-sm text-slate-500">{t.loading}</p>}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/time" element={<Time />} />
@@ -52,6 +53,7 @@ export default function App() {
             <Route path="/notifications" element={<Notifications />} />
             <Route path="*" element={<Dashboard />} />
           </Routes>
+          </Suspense>
         </main>
         <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900 lg:hidden">
           {[NAV[0], NAV[1], NAV[6]].map(n => (

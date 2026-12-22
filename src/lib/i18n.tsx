@@ -72,6 +72,8 @@ const ro = {
   notifTest: 'Trimite o notificare de test', notifTestSent: 'Test trimis – apare în ~10 secunde. Poți ieși din aplicație ca să verifici.', notifScheduled: (n: number) => `${n} notificări programate pe telefon`,
   notifErr: 'Eroare la programare', notifNeedText: 'Scrie textul notificării.', notifTip: 'Dacă nu apar la timp: Setări telefon → Aplicații → ELECTRICIAN PRO → Baterie → „Fără restricții”.',
   notifSettingsLink: 'Notificări și memento-uri – modifică orele și textele', confirmDeleteRem: 'Ștergi acest memento?', notifPlaceholder: 'ex. Încarcă scara în dubă',
+  soundTitle: 'Sunet și vibrații', soundLabel: 'Sunet notificare', snd_chime: 'Clasic (clinchet)', snd_bell: 'Clopoței', snd_alarm: 'Alarmă (tare)', snd_none: 'Fără sunet', vibrationLabel: 'Vibrații', listen: 'Ascultă',
+  soundNote: 'Volumul se reglează din volumul de alarmă/notificări al telefonului. Schimbarea se aplică la următoarele notificări.', loading: 'Se încarcă…',
   weekdays: ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D'], locale: 'ro-RO',
 }
 const fr: typeof ro = {
@@ -144,6 +146,8 @@ const fr: typeof ro = {
   notifTest: 'Envoyer une notification de test', notifTestSent: "Test envoyé – il apparaît dans ~10 secondes. Vous pouvez quitter l'application pour vérifier.", notifScheduled: (n: number) => `${n} notifications programmées sur le téléphone`,
   notifErr: 'Erreur de programmation', notifNeedText: 'Saisissez le texte de la notification.', notifTip: 'Si elles n’apparaissent pas à l’heure : Réglages du téléphone → Applications → ELECTRICIAN PRO → Batterie → « Sans restriction ».',
   notifSettingsLink: 'Notifications et rappels – modifier les heures et les textes', confirmDeleteRem: 'Supprimer ce rappel ?', notifPlaceholder: 'ex. Charger l’échelle dans la camionnette',
+  soundTitle: 'Son et vibrations', soundLabel: 'Son de notification', snd_chime: 'Classique (carillon)', snd_bell: 'Clochettes', snd_alarm: 'Alarme (fort)', snd_none: 'Sans son', vibrationLabel: 'Vibrations', listen: 'Écouter',
+  soundNote: "Le volume se règle avec le volume alarme/notifications du téléphone. Le changement s'applique aux prochaines notifications.", loading: 'Chargement…',
   weekdays: ['L', 'Ma', 'Me', 'J', 'V', 'S', 'D'], locale: 'fr-BE',
 }
 export const dict = { ro, fr }

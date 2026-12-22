@@ -45,6 +45,24 @@ export function nextReminders(list: Reminder[], now: Date, n = 3): { id: string;
   return out.sort((a, b) => a.at.getTime() - b.at.getTime()).slice(0, n)
 }
 
+export type SoundId = 'chime' | 'bell' | 'alarm' | 'none'
+export interface Prefs { sound: SoundId; vibration: boolean }
+const PREF_KEY = 'ep.notifPrefs'
+export const loadPrefs = (): Prefs => { try { return { sound: 'chime', vibration: true, ...JSON.parse(localStorage.getItem(PREF_KEY) || '{}') } } catch { return { sound: 'chime', vibration: true } } }
+export const savePrefs = (p: Prefs) => { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)) } catch { /* ignore */ } }
+export const playSound = (id: SoundId) => { if (id !== 'none') void new Audio(`${import.meta.env.BASE_URL}sounds/${id}.wav`).play().catch(() => { /* ignore */ }) }
+
+/** Android fixes sound/vibration per CHANNEL, so every combination gets its own channel (the plugin's default channel is silent). */
+const channelOf = (p: Prefs) => `rem_${p.sound}_${p.vibration ? 'v' : 'x'}`
+async function ensureChannel(p: Prefs, label: string) {
+  await LocalNotifications.createChannel({
+    id: channelOf(p), name: `${label} (${p.sound === 'none' ? '–' : p.sound}${p.vibration ? ' + vibration' : ''})`, description: label,
+    importance: p.sound === 'none' && !p.vibration ? 2 : 4, vibration: p.vibration, visibility: 1,
+    ...(p.sound === 'none' ? {} : { sound: `ep_${p.sound}.wav` }),
+  })
+  return channelOf(p)
+}
+
 export type Perm = 'granted' | 'denied' | 'prompt' | 'unsupported'
 export async function permission(): Promise<Perm> {
   if (isNative()) { const p = await LocalNotifications.checkPermissions(); return p.display === 'granted' ? 'granted' : p.display === 'denied' ? 'denied' : 'prompt' }
@@ -68,11 +86,12 @@ export async function applySchedule(list: Reminder[], defaults: Record<string, s
   const pending = await LocalNotifications.getPending()
   if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) })
   if ((await LocalNotifications.checkPermissions()).display !== 'granted') return 0
+  const channelId = await ensureChannel(loadPrefs(), title)
   const notifications = list.flatMap((r, idx) => {
     if (!r.enabled || !textOf(r, defaults)) return []
     const [hour, minute] = r.time.split(':').map(Number)
     return daysOf(r).map(d => ({
-      id: (idx + 1) * 10 + d, title, body: textOf(r, defaults),
+      id: (idx + 1) * 10 + d, title, body: textOf(r, defaults), channelId,
       schedule: { on: { weekday: d + 1, hour, minute }, allowWhileIdle: true }, // Capacitor weekday: 1 = Sunday
     }))
   })
@@ -83,7 +102,8 @@ export async function applySchedule(list: Reminder[], defaults: Record<string, s
 /** A test notification in ~10 s (native) or immediately (browser). */
 export async function sendTest(title: string, body: string) {
   if (isNative()) {
-    await LocalNotifications.schedule({ notifications: [{ id: 9999, title, body, schedule: { at: new Date(Date.now() + 10000), allowWhileIdle: true } }] })
+    const channelId = await ensureChannel(loadPrefs(), title)
+    await LocalNotifications.schedule({ notifications: [{ id: 9999, title, body, channelId, schedule: { at: new Date(Date.now() + 10000), allowWhileIdle: true } }] })
   } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
     new Notification(title, { body })
   }

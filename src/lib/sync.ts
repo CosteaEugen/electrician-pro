@@ -92,7 +92,7 @@ export function syncAll(): Promise<SyncResult> {
   if (running) return running
   running = (async (): Promise<SyncResult> => {
     try {
-      const c = getClient(); if (!c) return { ok: false, error: 'not-configured' }
+      const c = await getClient(); if (!c) return { ok: false, error: 'not-configured' }
       if (typeof navigator !== 'undefined' && !navigator.onLine) return { ok: false, error: 'offline' }
       const { data } = await c.auth.getSession(); const uid = data.session?.user.id
       if (!uid) return { ok: false, error: 'not-signed-in' }

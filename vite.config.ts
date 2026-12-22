@@ -24,7 +24,12 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,ico,ttf}'], maximumFileSizeToCacheInBytes: 6 * 1024 * 1024 },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,wav}'],
+        globIgnores: ['**/jspdf*', '**/html2canvas*', '**/purify*', '**/index.es-*', '**/universal-single-thread*', '**/*.wav'],
+        // report libraries and the PDF font are downloaded on first use, then cached
+        runtimeCaching: [{ urlPattern: /\/assets\/.*\.(js|ttf)$|\/sounds\/.*\.wav$/, handler: 'CacheFirst', options: { cacheName: 'lazy-assets', expiration: { maxEntries: 40 } } }],
+      },
     }),
   ],
   test: { environment: 'node' },

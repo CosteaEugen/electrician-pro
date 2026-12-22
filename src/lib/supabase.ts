@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 export interface CloudConfig { url: string; key: string }
 const CFG = 'ep.supabase'
@@ -14,9 +14,11 @@ export const setConfig = (c: CloudConfig | null) => {
   client = null
 }
 let client: SupabaseClient | null = null
-export function getClient(): SupabaseClient | null {
+/** The Supabase library (~170 kB) is only downloaded when a cloud account is configured. */
+export async function getClient(): Promise<SupabaseClient | null> {
   if (client) return client
   const c = getConfig(); if (!c) return null
+  const { createClient } = await import('@supabase/supabase-js')
   client = createClient(c.url.trim(), c.key.trim(), { auth: { persistSession: true, autoRefreshToken: true } })
   return client
 }
