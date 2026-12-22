@@ -9,6 +9,7 @@ import Settings from './pages/Settings'
 import ItemsPage from './pages/ItemsPage'
 import Tomorrow from './pages/Tomorrow'
 import Ohm from './pages/Ohm'
+import Notifications from './pages/Notifications'
 import { useReminderEngine } from './lib/useReminders'
 import { startAutoSync } from './lib/sync'
 
@@ -48,6 +49,7 @@ export default function App() {
             <Route path="/tools" element={<ItemsPage kind="tool" />} />
             <Route path="/tomorrow" element={<Tomorrow />} />
             <Route path="/ohm" element={<Ohm />} />
+            <Route path="/notifications" element={<Notifications />} />
             <Route path="*" element={<Dashboard />} />
           </Routes>
         </main>

@@ -5,7 +5,8 @@ import { useEntries, useNow, nowMin } from '../lib/hooks'
 import { fmtDate, fmtDur, phaseOf, sumTotals } from '../lib/time'
 import { NAV } from '../nav'
 import { useItems } from '../lib/hooks2'
-import { loadReminders, nextReminders } from '../lib/notify'
+import { loadReminders, nextReminders, textOf } from '../lib/notify'
+import { useDefaultTexts } from '../lib/useReminders'
 import { addDays } from '../lib/time'
 
 export default function Dashboard() {
@@ -21,7 +22,8 @@ export default function Dashboard() {
   const prepItems = useItems(null, tmr)
   const todoMat = prepItems.filter(i => i.kind === 'material' && !i.prepared)
   const todoAll = prepItems.filter(i => !i.prepared)
-  const upcoming = nextReminders(loadReminders(), now, 3)
+  const rems = loadReminders(); const defaults = useDefaultTexts()
+  const upcoming = nextReminders(rems, now, 3)
   const dateStr = now.toLocaleDateString(t.locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
   return (
@@ -47,7 +49,7 @@ export default function Dashboard() {
           <p className="text-sm">{prepItems.length === 0 ? t.noItemsYet : todoAll.length === 0 ? `✓ ${t.allDone}` : t.unfinishedN(todoAll.length)}</p></Link>
         <Link to="/settings" className="card block hover:border-volt"><div className="h-sec">{t.dashNotif}</div>
           {upcoming.length === 0 ? <p className="text-sm text-slate-500">{t.noNotifs}</p> : (
-            <ul className="space-y-1 text-sm">{upcoming.map(u => <li key={u.id}><b className="tabular-nums">{u.at.toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' })}</b> {u.at.getDate() === now.getDate() ? t.today_ : u.at.toLocaleDateString(t.locale, { weekday: 'short' })} – {u.id === 'friday' ? t.rem_friday : (t[`rem_${u.id}` as 'rem_materials'] as string)}</li>)}</ul>)}</Link>
+            <ul className="space-y-1 text-sm">{upcoming.map(u => <li key={u.id}><b className="tabular-nums">{u.at.toLocaleTimeString(t.locale, { hour: '2-digit', minute: '2-digit' })}</b> {u.at.getDate() === now.getDate() ? t.today_ : u.at.toLocaleDateString(t.locale, { weekday: 'short' })} – {textOf(rems.find(r => r.id === u.id)!, defaults)}</li>)}</ul>)}</Link>
       </div>
       <div>
         <div className="h-sec">{t.quickAccess}</div>

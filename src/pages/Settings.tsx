@@ -1,5 +1,5 @@
 import { useI18n } from '../lib/i18n'
-import NotificationSettings from '../components/NotificationSettings'
+import { Link } from 'react-router-dom'
 import CloudSettings from '../components/CloudSettings'
 
 export default function Settings() {
@@ -15,7 +15,7 @@ export default function Settings() {
         <Seg value={lang} set={setLang} opts={[['ro', 'Română'], ['fr', 'Français']]} /></div>
       <div className="card"><div className="h-sec">{t.theme}</div>
         <Seg value={theme} set={setTheme} opts={[['dark', t.dark], ['light', t.light]]} /></div>
-      <NotificationSettings />
+      <Link to="/notifications" className="card flex min-h-[56px] items-center justify-between font-semibold hover:border-volt"><span>🔔 {t.notifSettingsLink}</span><span>›</span></Link>
       <CloudSettings />
       <p className="text-xs text-slate-500">{t.offlineNote}</p>
     </div>

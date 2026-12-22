@@ -4,7 +4,7 @@ import type { Lang, Theme } from './types'
 const ro = {
   appName: 'ELECTRICIAN PRO',
   nav_dashboard: 'Dashboard', nav_time: 'Pontaj', nav_materials: 'Materiale', nav_tools: 'Scule',
-  nav_tomorrow: 'Pregătire mâine', nav_ohm: 'Legea lui Ohm', nav_history: 'Istoric și rapoarte', nav_settings: 'Setări',
+  nav_tomorrow: 'Pregătire mâine', nav_ohm: 'Legea lui Ohm', nav_notif: 'Notificări', nav_history: 'Istoric și rapoarte', nav_settings: 'Setări',
   menu: 'Meniu', close: 'Închide', save: 'Salvează', cancel: 'Anulează', delete: 'Șterge', edit: 'Editează', add: 'Adaugă',
   today: 'Astăzi', status: 'Stare zi', chantier: 'Chantier', chantierToday: 'Chantier azi', noChantier: 'Niciun chantier început',
   hoursToday: 'Ore lucrate azi', running: 'în curs',
@@ -68,12 +68,16 @@ const ro = {
   errNoOpenDay: 'Nu există o zi începută. Apasă mai întâi START GREEN sau START CHANTIER.', errAlreadySet: 'Ora este deja înregistrată.',
   overwriteQ: (h: string) => `Ora ${h} este deja înregistrată. O înlocuiești cu ora curentă?`, outside: 'În afara chantierului (depozit + drum)',
   outsideNote: 'Plecarea din Green e după chantier, deci depozitul și drumul nu pot fi separate.',
+  notifPage: 'Notificările tale', notifTextLabel: 'Text notificare', notifDays: 'Zile', notifAdd: 'Adaugă memento', notifNew: 'Memento nou', notifReset: 'Revino la valorile implicite',
+  notifTest: 'Trimite o notificare de test', notifTestSent: 'Test trimis – apare în ~10 secunde. Poți ieși din aplicație ca să verifici.', notifScheduled: (n: number) => `${n} notificări programate pe telefon`,
+  notifErr: 'Eroare la programare', notifNeedText: 'Scrie textul notificării.', notifTip: 'Dacă nu apar la timp: Setări telefon → Aplicații → ELECTRICIAN PRO → Baterie → „Fără restricții”.',
+  notifSettingsLink: 'Notificări și memento-uri – modifică orele și textele', confirmDeleteRem: 'Ștergi acest memento?', notifPlaceholder: 'ex. Încarcă scara în dubă',
   weekdays: ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D'], locale: 'ro-RO',
 }
 const fr: typeof ro = {
   appName: 'ELECTRICIAN PRO',
   nav_dashboard: 'Tableau de bord', nav_time: 'Pointage', nav_materials: 'Matériel', nav_tools: 'Outils',
-  nav_tomorrow: 'Préparation demain', nav_ohm: 'Loi d’Ohm', nav_history: 'Historique et rapports', nav_settings: 'Paramètres',
+  nav_tomorrow: 'Préparation demain', nav_ohm: 'Loi d’Ohm', nav_notif: 'Notifications', nav_history: 'Historique et rapports', nav_settings: 'Paramètres',
   menu: 'Menu', close: 'Fermer', save: 'Enregistrer', cancel: 'Annuler', delete: 'Supprimer', edit: 'Modifier', add: 'Ajouter',
   today: "Aujourd'hui", status: 'État de la journée', chantier: 'Chantier', chantierToday: "Chantier du jour", noChantier: 'Aucun chantier commencé',
   hoursToday: "Heures travaillées aujourd'hui", running: 'en cours',
@@ -136,6 +140,10 @@ const fr: typeof ro = {
   errNoOpenDay: "Aucune journée commencée. Appuyez d'abord sur DÉBUT GREEN ou DÉBUT CHANTIER.", errAlreadySet: "L'heure est déjà enregistrée.",
   overwriteQ: (h: string) => `L'heure ${h} est déjà enregistrée. La remplacer par l'heure actuelle ?`, outside: 'Hors chantier (dépôt + trajet)',
   outsideNote: "Le départ de Green est après le chantier : dépôt et trajet ne peuvent pas être séparés.",
+  notifPage: 'Vos notifications', notifTextLabel: 'Texte de la notification', notifDays: 'Jours', notifAdd: 'Ajouter un rappel', notifNew: 'Nouveau rappel', notifReset: 'Revenir aux valeurs par défaut',
+  notifTest: 'Envoyer une notification de test', notifTestSent: "Test envoyé – il apparaît dans ~10 secondes. Vous pouvez quitter l'application pour vérifier.", notifScheduled: (n: number) => `${n} notifications programmées sur le téléphone`,
+  notifErr: 'Erreur de programmation', notifNeedText: 'Saisissez le texte de la notification.', notifTip: 'Si elles n’apparaissent pas à l’heure : Réglages du téléphone → Applications → ELECTRICIAN PRO → Batterie → « Sans restriction ».',
+  notifSettingsLink: 'Notifications et rappels – modifier les heures et les textes', confirmDeleteRem: 'Supprimer ce rappel ?', notifPlaceholder: 'ex. Charger l’échelle dans la camionnette',
   weekdays: ['L', 'Ma', 'Me', 'J', 'V', 'S', 'D'], locale: 'fr-BE',
 }
 export const dict = { ro, fr }
