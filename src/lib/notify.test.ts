@@ -48,3 +48,21 @@ describe('item notifications', () => {
     expect(itemNotifId('x')).toBeGreaterThanOrEqual(ITEM_BASE); expect(itemNotifId('x')).toBeLessThan(2 ** 31)
   })
 })
+
+import { widgetPayload } from './widget'
+import { dict } from './i18n'
+const RO = dict.ro
+describe('home-screen widget list', () => {
+  const mk = (o: Partial<Item>): Item => ({ id: 'x', kind: 'material', forDate: '2026-12-24', name: 'A', prepared: false, createdAt: 1, updatedAt: 1, ...o })
+  it('lists only unprepared materials from today on, soonest first, with day / qty / reminder', () => {
+    const now = new Date(2026, 11, 23, 12, 0)
+    const p = widgetPayload([
+      mk({ id: '1', name: 'Mâine A', forDate: '2026-12-24', qty: 2, unit: 'pcs', createdAt: 2 }),
+      mk({ id: '2', name: 'Azi', forDate: '2026-12-23', createdAt: 5 }),
+      mk({ id: '3', name: 'Ieri', forDate: '2026-12-22' }), mk({ id: '4', name: 'Gata', prepared: true }), mk({ id: '5', name: 'Sculă', kind: 'tool' }),
+      mk({ id: '6', name: 'Invertor', forDate: '2026-12-26', remindAt: new Date(2026, 11, 26, 7, 5).getTime() }),
+    ], RO, now)
+    expect(p.items.map(i => i.n)).toEqual(['Azi', 'Mâine A', 'Invertor'])
+    expect(p.items[1].s).toBe('Mâine · 2 buc.'); expect(p.items[2].s).toBe('26.12 · 🔔 07:05'); expect(p.title).toContain('(3)')
+  })
+})
