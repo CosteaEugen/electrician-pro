@@ -1,6 +1,8 @@
 import { Capacitor } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
-import { fmtDate, fmtTime } from './time'
+import { fmtDate, fmtTime, addDays, pad, parseDate } from './time'
+import { db } from './db'
+import type { Item } from './types'
 
 /** days: JS getDay() values (0 = Sunday ... 6 = Saturday). text: custom message; empty => default text of a built-in reminder. */
 export interface Reminder { id: string; time: string; enabled: boolean; days: number[]; text?: string; builtin?: boolean }
@@ -83,8 +85,8 @@ export async function pendingCount(): Promise<number> { return isNative() ? (awa
  */
 export async function applySchedule(list: Reminder[], defaults: Record<string, string>, title: string): Promise<number> {
   if (!isNative()) return 0
-  const pending = await LocalNotifications.getPending()
-  if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map(n => ({ id: n.id })) })
+  const pending = (await LocalNotifications.getPending()).notifications.filter(n => n.id < ITEM_BASE) // item notifications are managed separately
+  if (pending.length) await LocalNotifications.cancel({ notifications: pending.map(n => ({ id: n.id })) })
   if ((await LocalNotifications.checkPermissions()).display !== 'granted') return 0
   const channelId = await ensureChannel(loadPrefs(), title)
   const notifications = list.flatMap((r, idx) => {
@@ -120,5 +122,48 @@ export function webTick(list: Reminder[], defaults: Record<string, string>, titl
     localStorage.setItem(k, today)
     const body = textOf(r, defaults); if (!body) continue
     navigator.serviceWorker?.ready.then(reg => reg.showNotification(title, { body, icon: '/icon-192.png', tag: r.id })).catch(() => new Notification(title, { body }))
+  }
+}
+
+// ───────── one-off notifications for important items ─────────
+/** Item notification ids live above this so they never collide with the recurring reminders (ids < 1000). */
+export const ITEM_BASE = 1_000_000
+export const itemNotifId = (id: string) => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) | 0; return ITEM_BASE + (Math.abs(h) % 1_000_000_000) }
+
+/** `<input type="datetime-local">` value <-> epoch ms (local time) */
+export const toLocalInput = (ms?: number) => { if (!ms) return ''; const d = new Date(ms); return `${fmtDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}` }
+export const fromLocalInput = (v: string) => { if (!v) return undefined; const [d, h] = v.split('T'); const dt = parseDate(d); const [hh, mm] = h.split(':').map(Number); dt.setHours(hh, mm, 0, 0); return dt.getTime() }
+/** Quick choices relative to the working day the item is for. */
+export const presetAt = (forDate: string, kind: 'morning' | 'evening') => fromLocalInput(kind === 'morning' ? `${forDate}T07:00` : `${addDays(forDate, -1)}T18:00`)!
+export const remindText = (ms: number, locale: string) => new Date(ms).toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+/** Items that still need a notification: not deleted, not yet prepared, in the future. */
+export const dueSoon = (items: Item[], now = Date.now()) => items.filter(i => i.remindAt && !i.deletedAt && !i.prepared && i.remindAt > now)
+
+/**
+ * Native: make Android's pending item notifications match `items` exactly
+ * (prepared / deleted / edited / past items are removed). Safe to call after any change.
+ */
+export async function syncItemNotifications(items: Item[], title: string, body: (name: string) => string): Promise<number> {
+  if (!isNative()) return 0
+  const pending = (await LocalNotifications.getPending()).notifications.filter(n => n.id >= ITEM_BASE && n.id !== 9999)
+  if (pending.length) await LocalNotifications.cancel({ notifications: pending.map(n => ({ id: n.id })) })
+  const want = dueSoon(items)
+  if (!want.length || (await LocalNotifications.checkPermissions()).display !== 'granted') return 0
+  const channelId = await ensureChannel(loadPrefs(), title)
+  await LocalNotifications.schedule({ notifications: want.map(i => ({ id: itemNotifId(i.id), title, body: body(i.name), channelId, schedule: { at: new Date(i.remindAt!), allowWhileIdle: true } })) })
+  return want.length
+}
+
+/** Web/PWA fallback, called from the 20 s tick: shows item notifications that are due (and not older than 12 h). */
+export async function webItemTick(title: string, body: (name: string) => string, now = Date.now()) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+  const all = await db.items.filter(i => !!i.remindAt && !i.deletedAt && !i.prepared).toArray()
+  for (const i of all) {
+    if (i.remindAt! > now || i.remindAt! < now - 12 * 3600_000) continue
+    const k = `ep.firedItem.${i.id}`
+    if (localStorage.getItem(k) === String(i.remindAt)) continue
+    localStorage.setItem(k, String(i.remindAt))
+    navigator.serviceWorker?.ready.then(reg => reg.showNotification(title, { body: body(i.name), icon: '/icon-192.png', tag: i.id })).catch(() => new Notification(title, { body: body(i.name) }))
   }
 }

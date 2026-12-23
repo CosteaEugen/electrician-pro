@@ -5,7 +5,7 @@ PWA (React + TypeScript + Tailwind + Vite) for electricians in Belgium. Interfac
 ## Status
 All six stages are implemented: dashboard, time tracking (+calendar, history), materials / tools / tomorrow preparation, reminders, offline storage + optional Supabase sync, Ohm's-law calculator (single-phase, three-phase delta, three-phase with neutral), PDF / Excel / CSV reports.
 
-* Data lives in IndexedDB on the device and works offline. Supabase (login + sync) is optional: apply `supabase/schema.sql`, then enter the project URL and anon key in *Settings* (or set `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`).
+* Data lives in IndexedDB on the device and works offline. Supabase (login + sync) is optional: apply `supabase/schema.sql`, then enter the project URL and anon key in *Settings* (or set `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`). Project created before item notifications? Run once: `alter table public.prep_items add column if not exists remind_at timestamptz;`.
 * Sync = pull then push per table, last-writer-wins on `updatedAt`, client UUIDs + upsert (no duplicates), server-side `synced_at` so offline devices catch up. **Not yet tested against a live Supabase project** (the build environment had no access) – test with a free project first.
 * Reminders: in the Android app they are scheduled natively (work even when the app is closed). In a browser/PWA they only fire while the app is open.
 * Ohm's law page: pick the network type, fill exactly two of U, I, P, R and the rest is computed (balanced load, theoretical).

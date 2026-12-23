@@ -5,7 +5,8 @@ import EntryCard from '../components/EntryCard'
 import EntryModal from '../components/EntryModal'
 import { useEntries, useNow, nowMin } from '../lib/hooks'
 import { addDays, fmtDate, fmtDur, pad, parseDate, sumTotals, weekStart } from '../lib/time'
-import { downloadFile, entriesToCsv } from '../lib/csv'
+import { downloadFile } from '../lib/files'
+import { hoursTable, toCsv } from '../lib/reportData'
 import type { TimeEntry } from '../lib/types'
 
 export default function Time() {
@@ -91,7 +92,7 @@ export default function Time() {
 
       <div className="card space-y-2">
         <button className="btn-ghost w-full" disabled={!monthEntries.length}
-          onClick={() => downloadFile(`pontaj-${month}.csv`, entriesToCsv(monthEntries))}>{t.exportCsv} ({monthLabel})</button>
+          onClick={() => downloadFile(`pontaj-${month}.csv`, toCsv(hoursTable(monthEntries, t, true)))}>{t.exportCsv} ({monthLabel})</button>
         <p className="text-xs text-slate-500">{t.exportNote}</p>
       </div>
       {modal && <EntryModal entry={modal.entry} date={sel} onClose={() => setModal(null)} />}

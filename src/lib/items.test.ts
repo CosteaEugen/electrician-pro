@@ -50,3 +50,19 @@ describe('items', () => {
     await deleteList(l.id); expect(await lists('tool')).toHaveLength(0)
   })
 })
+
+describe('item reminder', () => {
+  it('is saved, can be cleared, is not copied by duplicate / copy-previous', async () => {
+    const at = Date.now() + 3600_000
+    expect(await addItem('material', '2026-12-24', 'Invertor', undefined, undefined, at)).toBe('ok')
+    const it = (await itemsFor('material', '2026-12-24'))[0]
+    expect(it.remindAt).toBe(at)
+    await duplicateItem(it.id)
+    expect((await itemsFor('material', '2026-12-24')).filter(i => i.remindAt).length).toBe(1)
+    expect(await copyPrevious('material', '2026-12-25')).toBe(2)
+    expect((await itemsFor('material', '2026-12-25')).every(i => !i.remindAt)).toBe(true)
+    const { updateItem } = await import('./items')
+    await updateItem(it.id, { remindAt: undefined })
+    expect((await db.items.get(it.id))!.remindAt).toBeUndefined()
+  })
+})

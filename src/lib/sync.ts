@@ -24,11 +24,11 @@ export const entryFromRemote = (r: Row): TimeEntry => ({
 })
 export const itemToRemote = (i: Item, uid: string): Row => ({
   id: i.id, user_id: uid, kind: i.kind, for_date: i.forDate, name: i.name, quantity: nul(i.qty), quantity_unit: nul(i.qty ? i.unit : undefined),
-  prepared: i.prepared, created_at: iso(i.createdAt), updated_at: iso(i.updatedAt), deleted_at: iso(i.deletedAt),
+  prepared: i.prepared, remind_at: iso(i.remindAt), created_at: iso(i.createdAt), updated_at: iso(i.updatedAt), deleted_at: iso(i.deletedAt),
 })
 export const itemFromRemote = (r: Row): Item => ({
   id: String(r.id), kind: r.kind as Item['kind'], forDate: String(r.for_date), name: String(r.name), qty: r.quantity == null ? undefined : Number(r.quantity),
-  unit: (r.quantity_unit ?? undefined) as Item['unit'], prepared: Boolean(r.prepared), createdAt: ms(r.created_at) ?? 0, updatedAt: ms(r.updated_at) ?? 0, deletedAt: ms(r.deleted_at),
+  unit: (r.quantity_unit ?? undefined) as Item['unit'], prepared: Boolean(r.prepared), remindAt: ms(r.remind_at), createdAt: ms(r.created_at) ?? 0, updatedAt: ms(r.updated_at) ?? 0, deletedAt: ms(r.deleted_at),
 })
 export const prepToRemote = (p: Prep, uid: string): Row => ({ user_id: uid, for_date: p.forDate, chantier: p.chantier, notes: p.notes, updated_at: iso(p.updatedAt) })
 export const prepFromRemote = (r: Row): Prep => ({ forDate: String(r.for_date), chantier: String(r.chantier ?? ''), notes: String(r.notes ?? ''), updatedAt: ms(r.updated_at) ?? 0 })

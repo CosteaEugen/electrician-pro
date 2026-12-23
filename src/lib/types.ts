@@ -26,6 +26,7 @@ export interface Item {
   qty?: number           // optional; pieces or packages only
   unit?: Unit
   prepared: boolean
+  remindAt?: number      // optional one-off notification (ms since epoch) for important items
   createdAt: number
   updatedAt: number
   deletedAt?: number

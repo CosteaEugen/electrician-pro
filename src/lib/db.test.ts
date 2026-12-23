@@ -30,7 +30,7 @@ describe('time tracking flow', () => {
     await pressAction('startChantier', 'Alpha'); await pressAction('finishDay', '')
     await pressAction('startChantier', 'alpha'); await pressAction('finishDay', '')
     await pressAction('startChantier', 'Beta')
-    expect((await recentChantiers()).sort()).toEqual(['Beta', expect.stringMatching(/alpha/i)].sort())
+    expect((await recentChantiers()).map(x => x.toLowerCase()).sort()).toEqual(['alpha', 'beta'])
     const e = await openEntryToday(); await deleteEntry(e!.id)
     expect(await openEntryToday()).toBeUndefined()
   })

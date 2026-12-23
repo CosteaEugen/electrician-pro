@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from './i18n'
-import { applySchedule, isNative, loadReminders, saveReminders, webTick, type Reminder } from './notify'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from './db'
+import { applySchedule, isNative, loadReminders, saveReminders, syncItemNotifications, webItemTick, webTick, type Reminder } from './notify'
 
 export const useDefaultTexts = () => {
   const { t } = useI18n()
@@ -18,8 +20,16 @@ export function useReminderEngine() {
   const lang = JSON.stringify(defaults)
   useEffect(() => {
     if (isNative()) { applySchedule(loadReminders(), defaults, t.appName).catch(() => { /* shown on the Notifications page */ }); return }
-    const iv = setInterval(() => webTick(loadReminders(), defaults, t.appName), 20000)
+    const tick = () => { webTick(loadReminders(), defaults, t.appName); void webItemTick(t.appName, t.itemRemBody) }
+    const iv = setInterval(tick, 20000)
     return () => clearInterval(iv)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang])
+  // Items with a notification: re-sync Android's alarms whenever an item is added, edited, prepared, deleted or synced.
+  const withReminder = useLiveQuery(() => db.items.filter(i => !!i.remindAt).toArray(), [])
+  const key = JSON.stringify((withReminder ?? []).map(i => [i.id, i.remindAt, i.prepared, i.deletedAt ?? 0, i.name]))
+  useEffect(() => {
+    if (withReminder && isNative()) syncItemNotifications(withReminder, t.appName, t.itemRemBody).catch(() => { /* permission problems are shown when the reminder is set */ })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, lang])
 }

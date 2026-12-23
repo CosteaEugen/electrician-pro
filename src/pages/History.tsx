@@ -6,8 +6,7 @@ import { addDays, fmtDate, fmtDur, isoWeek, pad, parseDate, weekStart, calc } fr
 import { downloadFile } from '../lib/files'
 import { db } from '../lib/db'
 import { liveItems } from '../lib/items'
-import { chantierTable, hoursTable, itemsTable, prepTable, toCsv, weekTable, type Table } from '../lib/reportData'
-import { entriesToCsv } from '../lib/csv'
+import { breakdownTable, chantierTable, hoursTable, itemsTable, prepTable, toCsv, weekTable, type Table } from '../lib/reportData'
 
 type Tab = 'hours' | 'materials' | 'prep'
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -41,7 +40,7 @@ export default function History() {
   const itemsT = itemsTable(items, preps, t), prepT = prepTable(items, preps, t)
   const sets: Record<Tab, { title: string; tables: { title?: string; table: Table }[]; file: string; empty: boolean }> = {
     hours: { title: t.repHours, file: `ore-${month}`, empty: list.length === 0,
-      tables: [{ table: hoursTable(list, t) }, { title: t.byChantier, table: chantierTable(list, t) }, { title: t.byWeek, table: weekTable(list, t) }] },
+      tables: [{ table: hoursTable(list, t) }, { title: t.breakdown, table: breakdownTable(list, t) }, { title: t.byChantier, table: chantierTable(list, t) }, { title: t.byWeek, table: weekTable(list, t) }] },
     materials: { title: t.repMaterials, file: `materiale-${month}`, empty: items.length === 0, tables: [{ table: itemsT }] },
     prep: { title: t.repPrep, file: `pregatire-${month}`, empty: items.length === 0 && preps.length === 0, tables: [{ table: prepT }] },
   }
@@ -49,11 +48,11 @@ export default function History() {
   const run = async (kind: 'pdf' | 'xlsx' | 'csv') => {
     setBusy(true); setMsg(null)
     try {
-      if (kind === 'csv') await downloadFile(`${cur.file}.csv`, tab === 'hours' ? entriesToCsv(list) : toCsv(cur.tables[0].table))
+      if (kind === 'csv') await downloadFile(`${cur.file}.csv`, toCsv(tab === 'hours' ? hoursTable(list, t, true) : cur.tables[0].table))
       else {
         const R = await import('../lib/report')
         if (kind === 'pdf') await downloadFile(`${cur.file}.pdf`, await R.tablesToPdf(cur.title, label, cur.tables, t), 'application/pdf')
-        else await downloadFile(`${cur.file}.xlsx`, await R.tablesToXlsx(cur.tables.map((x, i) => ({ name: x.title ?? (i ? `${i}` : cur.title), table: x.table }))), XLSX)
+        else await downloadFile(`${cur.file}.xlsx`, await R.tablesToXlsx(cur.tables.map((x, i) => ({ name: x.title ?? (i ? `${i}` : cur.title), table: tab === 'hours' && i === 0 ? hoursTable(list, t, true) : x.table }))), XLSX)
       }
       setMsg(t.exportedOk)
     } catch (e) { setMsg(`${t.syncErr}: ${e instanceof Error ? e.message : e}`) } finally { setBusy(false) }

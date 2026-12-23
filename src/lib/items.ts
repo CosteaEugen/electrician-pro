@@ -21,15 +21,15 @@ export function parseQty(qty: string | number | undefined, unit: string | undefi
   return { qty: n, unit }
 }
 
-export async function addItem(kind: ItemKind, forDate: string, name: string, qty?: number, unit?: Unit): Promise<'ok' | 'empty' | 'exists'> {
+export async function addItem(kind: ItemKind, forDate: string, name: string, qty?: number, unit?: Unit, remindAt?: number): Promise<'ok' | 'empty' | 'exists'> {
   const n = name.trim()
   if (!n) return 'empty'
   if ((await itemsFor(kind, forDate)).some(i => norm(i.name) === norm(n))) return 'exists'
   const now = stamp()
-  await db.items.add({ id: uuid(), kind, forDate, name: n, qty, unit: qty ? unit : undefined, prepared: false, createdAt: now, updatedAt: now })
+  await db.items.add({ id: uuid(), kind, forDate, name: n, qty, unit: qty ? unit : undefined, prepared: false, remindAt, createdAt: now, updatedAt: now })
   return 'ok'
 }
-export const updateItem = (id: string, patch: Partial<Pick<Item, 'name' | 'qty' | 'unit'>>) =>
+export const updateItem = (id: string, patch: Partial<Pick<Item, 'name' | 'qty' | 'unit' | 'remindAt'>>) =>
   db.items.update(id, { ...patch, updatedAt: Date.now() })
 /** Checking never deletes: it only flips `prepared`, so the item stays saved and can be unchecked. */
 export const setPrepared = (id: string, prepared: boolean) => db.items.update(id, { prepared, updatedAt: Date.now() })
@@ -38,7 +38,7 @@ export const removeItem = (id: string) => db.items.update(id, { deletedAt: Date.
 export async function duplicateItem(id: string) {
   const it = await db.items.get(id); if (!it) return
   const now = stamp()
-  await db.items.add({ ...it, id: uuid(), name: `${it.name} (2)`, prepared: false, createdAt: now, updatedAt: now, deletedAt: undefined })
+  await db.items.add({ ...it, id: uuid(), name: `${it.name} (2)`, prepared: false, remindAt: undefined, createdAt: now, updatedAt: now, deletedAt: undefined })
 }
 
 async function addMany(kind: ItemKind, forDate: string, list: ListItem[]) {

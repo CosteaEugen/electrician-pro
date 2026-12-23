@@ -43,7 +43,7 @@ export default function Dashboard() {
       <div className="grid gap-3 sm:grid-cols-3">
         <Link to="/tomorrow" className="card block hover:border-volt"><div className="h-sec">{t.dashMaterials}</div>
           {todoMat.length === 0 ? <p className="text-sm text-slate-500">{prepItems.some(i => i.kind === 'material') ? `✓ ${t.allDone}` : t.nothingToPrepare}</p> : (
-            <ul className="space-y-1 text-sm">{todoMat.slice(0, 5).map(i => <li key={i.id} className="truncate">• {i.name}{i.qty ? ` – ${t.qtyText(i.qty, i.unit!)}` : ''}</li>)}
+            <ul className="space-y-1 text-sm">{todoMat.slice(0, 5).map(i => <li key={i.id} className="break-words">• {i.name}{i.qty ? ` – ${t.qtyText(i.qty, i.unit!)}` : ''}</li>)}
               {todoMat.length > 5 && <li className="text-slate-500">+{todoMat.length - 5}</li>}</ul>)}</Link>
         <Link to="/tomorrow" className="card block hover:border-volt"><div className="h-sec">{t.dashTasks}</div>
           <p className="text-sm">{prepItems.length === 0 ? t.noItemsYet : todoAll.length === 0 ? `✓ ${t.allDone}` : t.unfinishedN(todoAll.length)}</p></Link>

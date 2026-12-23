@@ -45,6 +45,7 @@ create table public.preps (
 );
 
 -- materials, tools and documents to bring (kind), belonging to a preparation day
+-- Project created before item notifications existed? Run only:  alter table public.prep_items add column if not exists remind_at timestamptz;
 create table public.prep_items (
   id uuid primary key,
   user_id uuid not null references auth.users on delete cascade default auth.uid(),
@@ -54,6 +55,7 @@ create table public.prep_items (
   quantity integer check (quantity is null or quantity > 0),            -- optional
   quantity_unit text check (quantity_unit in ('pcs','package')),        -- pieces or packages only, by design
   prepared boolean not null default false,
+  remind_at timestamptz,                                                -- optional one-off notification
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
