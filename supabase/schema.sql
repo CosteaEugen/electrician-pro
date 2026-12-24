@@ -17,6 +17,7 @@ create table public.user_settings (
   synced_at timestamptz not null default now()
 );
 
+-- Project created before several chantiers per day existed? Run only:  alter table public.time_entries add column if not exists legs jsonb;
 create table public.time_entries (
   id uuid primary key,
   user_id uuid not null references auth.users on delete cascade default auth.uid(),
@@ -25,6 +26,7 @@ create table public.time_entries (
   green_arrival time, green_departure time, chantier_arrival time, chantier_departure time, end_of_day time,
   break_min integer not null default 0 check (break_min >= 0),
   notes text not null default '',
+  legs jsonb,                                                           -- 2nd, 3rd… chantier of the same day
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,

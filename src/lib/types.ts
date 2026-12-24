@@ -1,3 +1,5 @@
+/** One chantier visit. The first chantier of a day lives in the entry's own fields; further ones are `legs`. */
+export interface Leg { chantier: string; arrival?: string; departure?: string }
 export interface TimeEntry {
   id: string            // client-generated UUID (prevents duplicates on sync)
   date: string          // YYYY-MM-DD (local)
@@ -9,6 +11,7 @@ export interface TimeEntry {
   endOfDay?: string
   breakMin: number
   notes: string
+  legs?: Leg[]          // 2nd, 3rd… chantier of the same day (from one straight to the next)
   createdAt: number
   updatedAt: number
   deletedAt?: number    // soft delete, needed for sync

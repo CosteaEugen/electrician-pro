@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useI18n } from '../lib/i18n'
-import { FIELD_OF, pressAction, type ActionKind } from '../lib/db'
-import { phaseOf } from '../lib/time'
+import { pressAction, timeOf, type TimeKind } from '../lib/db'
+import { lastStop, phaseOf } from '../lib/time'
 import { useOpenEntry, useRecent } from '../lib/hooks'
 
-const ORDER: ActionKind[] = ['startGreen', 'leaveGreen', 'startChantier', 'finishChantier', 'finishDay']
-const STYLE: Record<ActionKind, string> = {
+const ORDER: TimeKind[] = ['startGreen', 'leaveGreen', 'startChantier', 'finishChantier', 'finishDay']
+const STYLE: Record<TimeKind, string> = {
   startGreen: 'bg-emerald-500 text-white hover:bg-emerald-600',
   leaveGreen: 'bg-emerald-800 text-white hover:bg-emerald-900',
   startChantier: 'bg-volt text-slate-900 hover:bg-volt-dark',
@@ -21,10 +21,18 @@ export default function ActionPanel() {
   const [msg, setMsg] = useState<string | null>(null)
   const phase = phaseOf(open)
   // while a chantier is open, the name field shows it
-  const shown = open?.chantier && !name ? open.chantier : name
+  const current = open ? lastStop(open).chantier : ''
+  const shown = current && !name ? current : name
+  const [next, setNext] = useState('')
+  const atSite = phase === 'atChantier' || phase === 'returning'
 
-  const run = async (k: ActionKind) => {
-    const existing = open?.[FIELD_OF[k]]
+  const runNext = async () => {
+    const err = await pressAction('nextChantier', next)
+    setMsg(err ? t[err as 'errAction'] as string : null)
+    if (!err) setNext('')
+  }
+  const run = async (k: TimeKind) => {
+    const existing = timeOf(open, k)
     if (existing && !confirm(t.overwriteQ(existing))) return
     const err = await pressAction(k, shown, Boolean(existing))
     setMsg(err ? t[err as 'errAction'] as string : null)
@@ -54,6 +62,16 @@ export default function ActionPanel() {
           </button>
         ))}
       </div>
+      {atSite && (
+        <div className="space-y-2 rounded-xl border border-slate-300 p-3 dark:border-slate-700">
+          <label htmlFor="next-chantier">{t.nextChantierName}</label>
+          <input id="next-chantier" list="recent-chantiers" value={next} onChange={e => setNext(e.target.value)} placeholder={t.chantierPh} />
+          {recent.length > 0 && <div className="flex flex-wrap gap-2">{recent.slice(0, 5).filter(r => r !== current).map(r => (
+            <button key={r} type="button" onClick={() => setNext(r)} className="rounded-full border border-slate-300 px-3 py-1.5 text-xs dark:border-slate-700">{r}</button>))}</div>}
+          <button onClick={runNext} className="btn min-h-[56px] w-full bg-sky-600 text-base text-white hover:bg-sky-700">{t.a_nextChantier}</button>
+          <p className="text-xs text-slate-500">{t.nextHint}</p>
+        </div>
+      )}
       {msg && <p role="alert" className="rounded-lg bg-red-500/10 p-2 text-sm text-red-600 dark:text-red-400">{msg}</p>}
     </div>
   )

@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Table } from 'dexie'
 import { db } from './db'
 import { getClient } from './supabase'
-import type { Item, Prep, SavedList, TimeEntry } from './types'
+import type { Item, Leg, Prep, SavedList, TimeEntry } from './types'
 
 type Row = Record<string, unknown>
 const iso = (ms?: number) => (ms ? new Date(ms).toISOString() : null)
@@ -14,13 +14,13 @@ const nul = <T,>(v: T | undefined) => (v === undefined ? null : v)
 export const entryToRemote = (e: TimeEntry, uid: string): Row => ({
   id: e.id, user_id: uid, work_date: e.date, chantier: e.chantier,
   green_arrival: nul(e.greenArrival), green_departure: nul(e.greenDeparture), chantier_arrival: nul(e.chantierArrival),
-  chantier_departure: nul(e.chantierDeparture), end_of_day: nul(e.endOfDay), break_min: e.breakMin, notes: e.notes,
+  chantier_departure: nul(e.chantierDeparture), end_of_day: nul(e.endOfDay), break_min: e.breakMin, notes: e.notes, legs: e.legs?.length ? e.legs : null,
   created_at: iso(e.createdAt), updated_at: iso(e.updatedAt), deleted_at: iso(e.deletedAt),
 })
 export const entryFromRemote = (r: Row): TimeEntry => ({
   id: String(r.id), date: String(r.work_date), chantier: String(r.chantier ?? ''), greenArrival: hm(r.green_arrival), greenDeparture: hm(r.green_departure),
   chantierArrival: hm(r.chantier_arrival), chantierDeparture: hm(r.chantier_departure), endOfDay: hm(r.end_of_day),
-  breakMin: Number(r.break_min ?? 0), notes: String(r.notes ?? ''), createdAt: ms(r.created_at) ?? 0, updatedAt: ms(r.updated_at) ?? 0, deletedAt: ms(r.deleted_at),
+  breakMin: Number(r.break_min ?? 0), notes: String(r.notes ?? ''), legs: Array.isArray(r.legs) && r.legs.length ? (r.legs as Leg[]) : undefined, createdAt: ms(r.created_at) ?? 0, updatedAt: ms(r.updated_at) ?? 0, deletedAt: ms(r.deleted_at),
 })
 export const itemToRemote = (i: Item, uid: string): Row => ({
   id: i.id, user_id: uid, kind: i.kind, for_date: i.forDate, name: i.name, quantity: nul(i.qty), quantity_unit: nul(i.qty ? i.unit : undefined),

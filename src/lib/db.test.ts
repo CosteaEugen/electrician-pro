@@ -35,3 +35,27 @@ describe('time tracking flow', () => {
     expect(await openEntryToday()).toBeUndefined()
   })
 })
+
+describe('next chantier (straight from one to the other)', () => {
+  it('closes the current chantier, starts the next one and keeps one day', async () => {
+    expect(await pressAction('nextChantier', 'B')).toBe('errNoOpenDay')
+    await pressAction('startGreen', ''); await pressAction('startChantier', 'A')
+    expect(await pressAction('nextChantier', '')).toBe('errNeedChantier')
+    expect(await pressAction('nextChantier', 'B')).toBeNull()
+    let e = (await openEntryToday())!
+    expect(e.chantierDeparture).toBeTruthy(); expect(e.legs).toHaveLength(1); expect(e.legs![0]).toMatchObject({ chantier: 'B', arrival: e.chantierDeparture })
+    expect(await pressAction('nextChantier', 'C')).toBeNull()
+    e = (await openEntryToday())!
+    expect(e.legs!.map(l => l.chantier)).toEqual(['B', 'C']); expect(e.legs![0].departure).toBe(e.legs![1].arrival)
+    // the chantier buttons now work on the latest chantier
+    expect(await pressAction('finishChantier', '')).toBeNull()
+    expect((await openEntryToday())!.legs![1].departure).toBeTruthy()
+    expect(await pressAction('finishChantier', '')).toBe('errAlreadySet')
+    expect((await recentChantiers()).map(x => x.toLowerCase()).sort()).toEqual(['a', 'b', 'c'])
+    expect(await db.entries.count()).toBe(1)
+  })
+  it('needs a first chantier before going to the next', async () => {
+    await pressAction('startGreen', '')
+    expect(await pressAction('nextChantier', 'B')).toBe('errNoChantierYet')
+  })
+})

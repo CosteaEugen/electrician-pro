@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n'
 import ActionPanel from '../components/ActionPanel'
 import { useEntries, useNow, nowMin } from '../lib/hooks'
-import { fmtDate, fmtDur, phaseOf, sumTotals } from '../lib/time'
+import { fmtDate, fmtDur, lastStop, phaseOf, sumTotals } from '../lib/time'
 import { NAV } from '../nav'
 import { useItems } from '../lib/hooks2'
 import { loadReminders, nextReminders, textOf } from '../lib/notify'
@@ -32,7 +32,7 @@ export default function Dashboard() {
         <div className="text-sm capitalize text-slate-500">{dateStr}</div>
         <div className="mt-2 grid grid-cols-2 gap-3">
           <div><div className="h-sec">{t.status}</div><div className="font-bold">{t[`ph_${phase}` as 'ph_idle']}</div></div>
-          <div><div className="h-sec">{t.chantierToday}</div><div className="truncate font-bold">{current?.chantier || t.noChantier}</div></div>
+          <div><div className="h-sec">{t.chantierToday}</div><div className="truncate font-bold">{(current && lastStop(current).chantier) || t.noChantier}</div></div>
           <div className="col-span-2">
             <div className="h-sec">{t.hoursToday}</div>
             <div className="text-3xl font-extrabold tabular-nums text-volt-dark dark:text-volt">{fmtDur(total)}{open && <span className="ml-2 text-xs font-semibold uppercase text-emerald-500">{t.running}</span>}</div>

@@ -1,4 +1,4 @@
-import { addDays, calc, fmtDur, isoWeek, parseDate, weekStart } from './time'
+import { addDays, calc, chantierNames, chantierShares, fmtDur, isoWeek, lastStop, parseDate, weekStart } from './time'
 import type { Dict } from './i18n'
 import type { Item, Prep, TimeEntry } from './types'
 
@@ -17,7 +17,7 @@ const dec = (min: number) => Math.round((min / 60) * 100) / 100
 export function hoursTable(list: TimeEntry[], t: Dict, full = false): Table {
   const rows = list.map(e => {
     const c = calc(e)
-    const base: Cell[] = [dayLabel(e.date, t), e.chantier, e.greenArrival ?? '', e.greenDeparture ?? '', e.chantierArrival ?? '', e.chantierDeparture ?? '', e.endOfDay ?? '', e.breakMin, fmtDur(c.total)]
+    const base: Cell[] = [dayLabel(e.date, t), chantierNames(e), e.greenArrival ?? '', e.greenDeparture ?? '', e.chantierArrival ?? '', lastStop(e).departure ?? '', e.endOfDay ?? '', e.breakMin, fmtDur(c.total)]
     return full ? [...base, dec(c.total), e.notes ?? ''] : base
   })
   const total = list.reduce((s, e) => s + calc(e).total, 0)
@@ -27,13 +27,20 @@ export function hoursTable(list: TimeEntry[], t: Dict, full = false): Table {
 }
 /** Per-day breakdown: depot / travel / chantier / return / outside. */
 export function breakdownTable(list: TimeEntry[], t: Dict): Table {
-  const cs = list.map(e => ({ e, c: calc(e) })); const showOut = cs.some(x => x.c.outside)
-  const rows = cs.map(({ e, c }) => [dayLabel(e.date, t), fmtDur(c.depot), fmtDur(c.travel), fmtDur(c.chantier), fmtDur(c.returnTravel), ...(showOut ? [c.outside ? fmtDur(c.outside) : ''] : []), fmtDur(c.total)])
-  return { head: [t.date, t.depot, t.travel, t.atChantier, t.returnTravel, ...(showOut ? [t.outside] : []), t.total], rows }
+  const cs = list.map(e => ({ e, c: calc(e) })); const showOut = cs.some(x => x.c.outside), showBetween = cs.some(x => x.c.between)
+  const rows = cs.map(({ e, c }) => [dayLabel(e.date, t), fmtDur(c.depot), fmtDur(c.travel), fmtDur(c.chantier), ...(showBetween ? [c.between ? fmtDur(c.between) : ''] : []), fmtDur(c.returnTravel), ...(showOut ? [c.outside ? fmtDur(c.outside) : ''] : []), fmtDur(c.total)])
+  return { head: [t.date, t.depot, t.travel, t.atChantier, ...(showBetween ? [t.travelBetween] : []), t.returnTravel, ...(showOut ? [t.outside] : []), t.total], rows }
+}
+/** Days with several chantiers: one row per chantier (arrival, departure, time on site, travel from the previous one). null when no day has more than one. */
+export function stopsTable(list: TimeEntry[], t: Dict): Table | null {
+  const multi = list.filter(e => e.legs?.length)
+  if (!multi.length) return null
+  const rows = multi.flatMap(e => calc(e).stops.map((s, i) => [dayLabel(e.date, t), s.chantier || '—', s.arrival ?? '', s.departure ?? '', fmtDur(s.onSite), i ? fmtDur(s.travelBefore) : '']))
+  return { head: [t.date, t.chantier, t.chantierArrival, t.chantierDeparture, t.atChantier, t.travelBetween], rows }
 }
 export function chantierTable(list: TimeEntry[], t: Dict): Table {
   const m = new Map<string, { min: number; days: Set<string> }>()
-  for (const e of list) { const k = e.chantier.trim() || '—'; const v = m.get(k) ?? { min: 0, days: new Set() }; v.min += calc(e).total; v.days.add(e.date); m.set(k, v) }
+  for (const e of list) for (const sh of chantierShares(calc(e))) { const v = m.get(sh.chantier) ?? { min: 0, days: new Set() }; v.min += sh.min; v.days.add(e.date); m.set(sh.chantier, v) }
   return { head: [t.chantier, t.days, t.hours], rows: [...m].sort((a, b) => b[1].min - a[1].min).map(([k, v]) => [k, v.days.size, fmtDur(v.min)]) }
 }
 export function weekTable(list: TimeEntry[], t: Dict): Table {

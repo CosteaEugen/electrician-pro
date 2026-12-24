@@ -1,5 +1,5 @@
 import { useI18n } from '../lib/i18n'
-import { calc, fmtDate, fmtDur } from '../lib/time'
+import { calc, chantierNames, fmtDate, fmtDur } from '../lib/time'
 import { deleteEntry } from '../lib/db'
 import { nowMin, useNow } from '../lib/hooks'
 import type { TimeEntry } from '../lib/types'
@@ -11,12 +11,13 @@ export default function EntryCard({ e, onEdit }: { e: TimeEntry; onEdit: (e: Tim
   const Row = ({ l, v }: { l: string; v: number }) => (
     <div className="flex justify-between border-b border-slate-100 py-1 text-sm dark:border-slate-800"><span className="text-slate-500">{l}</span><span className="tabular-nums">{fmtDur(v)}</span></div>
   )
-  const times = [e.greenArrival, e.greenDeparture, e.chantierArrival, e.chantierDeparture, e.endOfDay].map(x => x ?? '–').join('  →  ')
+  const multi = c.stops.length > 1
+  const times = [e.greenArrival, e.greenDeparture, ...(multi ? [] : [e.chantierArrival, e.chantierDeparture]), e.endOfDay].map(x => x ?? '–').join('  →  ')
   return (
     <div className="card">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="truncate font-bold">{e.chantier || '—'}</div>
+          <div className="break-words font-bold">{chantierNames(e) || '—'}</div>
           <div className="text-xs tabular-nums text-slate-500">{times}</div>
         </div>
         <div className="text-right">
@@ -24,8 +25,18 @@ export default function EntryCard({ e, onEdit }: { e: TimeEntry; onEdit: (e: Tim
           {c.open && <div className="text-[10px] uppercase text-emerald-500">{t.running}</div>}
         </div>
       </div>
+      {multi && (
+        <div className="mt-2 space-y-1.5">
+          {c.stops.map((s, i) => (
+            <div key={i} className="rounded-lg bg-slate-100 px-3 py-2 text-sm dark:bg-slate-800">
+              <div className="flex justify-between gap-2"><span className="min-w-0 break-words font-semibold">{i + 1}. {s.chantier || '—'}</span><span className="tabular-nums">{fmtDur(s.onSite)}</span></div>
+              <div className="text-xs tabular-nums text-slate-500">{s.arrival ?? '–'}  →  {s.departure ?? '–'}{i > 0 && s.travelBefore > 0 ? `   ·   ${t.travelBetween}: ${fmtDur(s.travelBefore)}` : ''}</div>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="mt-2">
-        <Row l={t.depot} v={c.depot} /><Row l={t.travel} v={c.travel} /><Row l={t.atChantier} v={c.chantier} />
+        <Row l={t.depot} v={c.depot} /><Row l={t.travel} v={c.travel} /><Row l={t.atChantier} v={c.chantier} />{c.between > 0 && <Row l={t.travelBetween} v={c.between} />}
         <Row l={t.returnTravel} v={c.returnTravel} />{c.outside > 0 && <Row l={t.outside} v={c.outside} />}<Row l={t.breakMin} v={e.breakMin} />
       </div>
       {c.warnings.map(w => <p key={w} className="mt-2 text-xs text-amber-600 dark:text-amber-400">⚠ {t[w as 'missingGreenDeparture']}</p>)}

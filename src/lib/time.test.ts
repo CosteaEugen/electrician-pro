@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calc, validate, weekStart, isoWeek, phaseOf, toMin, fmtDur } from './time'
+import { calc, validate, weekStart, isoWeek, phaseOf, toMin, fmtDur, chantierShares, chantierNames } from './time'
 import type { TimeEntry } from './types'
 
 const base: TimeEntry = { id: '1', date: '2026-12-21', chantier: 'X', breakMin: 0, notes: '', createdAt: 0, updatedAt: 0 }
@@ -54,5 +54,32 @@ describe('dates', () => {
   it('phases', () => {
     expect(phaseOf(undefined)).toBe('idle'); expect(phaseOf({ ...base, greenArrival: '07:00' })).toBe('atGreen')
     expect(phaseOf({ ...base, chantierArrival: '08:00' })).toBe('atChantier'); expect(phaseOf({ ...base, endOfDay: '16:00' })).toBe('done')
+  })
+})
+
+describe('several chantiers in one day (straight from one to the next)', () => {
+  // Green 07:00-07:30, A 08:00-10:00, B 10:30-13:00, C 13:15-16:00, end 16:30, break 30
+  const day: TimeEntry = { ...base, chantier: 'A', greenArrival: '07:00', greenDeparture: '07:30', chantierArrival: '08:00', chantierDeparture: '10:00', endOfDay: '16:30', breakMin: 30,
+    legs: [{ chantier: 'B', arrival: '10:30', departure: '13:00' }, { chantier: 'C', arrival: '13:15', departure: '16:00' }] }
+  it('adds up on-site time, travel between chantiers and the way back; break once', () => {
+    const c = calc(day)
+    expect(c.chantier).toBe(120 + 150 + 165); expect(c.between).toBe(30 + 15); expect(c.depot).toBe(30); expect(c.travel).toBe(30); expect(c.returnTravel).toBe(30)
+    expect(c.total).toBe(9 * 60 + 30 - 30)
+    expect(c.depot + c.travel + c.chantier + c.between + c.returnTravel).toBe(c.span)
+    expect(c.stops.map(s => s.travelBefore)).toEqual([0, 30, 15])
+  })
+  it('shares the day between chantiers and always adds up to the total', () => {
+    const sh = chantierShares(calc(day))
+    expect(sh.map(x => x.chantier)).toEqual(['A', 'B', 'C']); expect(sh.reduce((a, b) => a + b.min, 0)).toBe(calc(day).total)
+    expect(chantierShares(calc(base))).toEqual([{ chantier: 'X', min: 0 }])
+    expect(chantierShares(calc({ ...day, legs: undefined })).length).toBe(1)
+  })
+  it('names, validation and phase look at every chantier', () => {
+    expect(chantierNames(day)).toBe('A → B → C')
+    expect(validate({ ...day, legs: [{ chantier: 'B', arrival: '13:00', departure: '10:30' }] })).toBe('errOrder')
+    expect(validate(day)).toBeNull()
+    expect(phaseOf({ ...day, endOfDay: undefined, legs: [{ chantier: 'B', arrival: '10:30' }] })).toBe('atChantier')
+    expect(phaseOf({ ...day, endOfDay: undefined })).toBe('returning')
+    expect(calc({ ...day, endOfDay: '16:30', legs: [{ chantier: 'B', arrival: '10:30' }] }).warnings).toContain('missingChantierDeparture')
   })
 })

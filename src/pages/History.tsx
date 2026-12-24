@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useI18n } from '../lib/i18n'
 import { useEntries, useNow, nowMin } from '../lib/hooks'
-import { addDays, fmtDate, fmtDur, isoWeek, pad, parseDate, weekStart, calc } from '../lib/time'
+import { addDays, fmtDate, fmtDur, isoWeek, pad, parseDate, weekStart, calc, chantierShares } from '../lib/time'
 import { downloadFile } from '../lib/files'
 import { db } from '../lib/db'
 import { liveItems } from '../lib/items'
-import { breakdownTable, chantierTable, hoursTable, itemsTable, prepTable, toCsv, weekTable, type Table } from '../lib/reportData'
+import { breakdownTable, chantierTable, stopsTable, hoursTable, itemsTable, prepTable, toCsv, weekTable, type Table } from '../lib/reportData'
 
 type Tab = 'hours' | 'materials' | 'prep'
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -23,15 +23,13 @@ export default function History() {
   const list = useEntries(first, last) ?? []
   const items = useLiveQuery(async () => liveItems(await db.items.where('forDate').between(first, last, true, true).toArray()), [first, last]) ?? []
   const preps = useLiveQuery(() => db.preps.where('forDate').between(first, last, true, true).toArray(), [first, last]) ?? []
-  const tot = (e: (typeof list)[number]) => calc(e, e.date === today ? nm : undefined).total
 
   const days = new Map<string, number>(), weeks = new Map<string, number>(), chans = new Map<string, { min: number; days: Set<string> }>()
   for (const e of list) {
-    const v = tot(e)
+    const ce = calc(e, e.date === today ? nm : undefined), v = ce.total
     days.set(e.date, (days.get(e.date) ?? 0) + v)
     const ws = weekStart(e.date); weeks.set(ws, (weeks.get(ws) ?? 0) + v)
-    const k = e.chantier.trim() || '—'; const c = chans.get(k) ?? { min: 0, days: new Set<string>() }
-    c.min += v; c.days.add(e.date); chans.set(k, c)
+    for (const sh of chantierShares(ce)) { const c = chans.get(sh.chantier) ?? { min: 0, days: new Set<string>() }; c.min += sh.min; c.days.add(e.date); chans.set(sh.chantier, c) }
   }
   const total = [...days.values()].reduce((a, b) => a + b, 0)
   const shift = (n: number) => { const d = new Date(y, m - 1 + n, 1); setMonth(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`) }
@@ -40,7 +38,7 @@ export default function History() {
   const itemsT = itemsTable(items, preps, t), prepT = prepTable(items, preps, t)
   const sets: Record<Tab, { title: string; tables: { title?: string; table: Table }[]; file: string; empty: boolean }> = {
     hours: { title: t.repHours, file: `ore-${month}`, empty: list.length === 0,
-      tables: [{ table: hoursTable(list, t) }, { title: t.breakdown, table: breakdownTable(list, t) }, { title: t.byChantier, table: chantierTable(list, t) }, { title: t.byWeek, table: weekTable(list, t) }] },
+      tables: [{ table: hoursTable(list, t) }, { title: t.breakdown, table: breakdownTable(list, t) }, ...(stopsTable(list, t) ? [{ title: t.legsTitle, table: stopsTable(list, t)! }] : []), { title: t.byChantier, table: chantierTable(list, t) }, { title: t.byWeek, table: weekTable(list, t) }] },
     materials: { title: t.repMaterials, file: `materiale-${month}`, empty: items.length === 0, tables: [{ table: itemsT }] },
     prep: { title: t.repPrep, file: `pregatire-${month}`, empty: items.length === 0 && preps.length === 0, tables: [{ table: prepT }] },
   }

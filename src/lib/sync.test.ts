@@ -27,3 +27,12 @@ describe('last-writer-wins', () => {
     expect(shouldApply(undefined, 1)).toBe(true); expect(shouldApply(5, 6)).toBe(true); expect(shouldApply(5, 5)).toBe(false); expect(shouldApply(6, 5)).toBe(false)
   })
 })
+
+describe('legs sync', () => {
+  it('round-trips extra chantiers of a day', () => {
+    const e = { id: 'e', date: '2026-12-21', chantier: 'A', breakMin: 0, notes: '', createdAt: 1, updatedAt: 2, legs: [{ chantier: 'B', arrival: '10:30', departure: '12:00' }] }
+    const r = entryToRemote(e, 'u1'); expect(r.legs).toEqual(e.legs)
+    expect(entryFromRemote({ ...r, work_date: '2026-12-21' }).legs).toEqual(e.legs)
+    expect(entryToRemote({ ...e, legs: undefined }, 'u1').legs).toBeNull(); expect(entryFromRemote({ ...r, legs: null }).legs).toBeUndefined()
+  })
+})

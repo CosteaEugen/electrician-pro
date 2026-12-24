@@ -1,6 +1,6 @@
 import type { Dict } from './i18n'
-import type { Cell, Table } from './reportData'
-import { fmtDur, calc, parseDate } from './time'
+import { stopsTable, type Cell, type Table } from './reportData'
+import { fmtDur, calc, chantierNames, parseDate } from './time'
 import type { Item, Prep, TimeEntry } from './types'
 import fontUrl from '../assets/DejaVuSans.ttf?url'
 
@@ -82,10 +82,14 @@ export async function dailyReportPdf(date: string, entries: TimeEntry[], items: 
   const total = entries.reduce((s, e) => s + calc(e).total, 0)
   for (const e of entries) {
     const c = calc(e)
-    p.doc.setFontSize(11); p.doc.text(`${t.chantier}: ${e.chantier || '—'}`, 14, y); y += 2
-    y = addTable(p, { head: [t.greenArrival, t.greenDeparture, t.chantierArrival, t.chantierDeparture, t.endOfDay, t.breakMin],
-      rows: [[e.greenArrival ?? '–', e.greenDeparture ?? '–', e.chantierArrival ?? '–', e.chantierDeparture ?? '–', e.endOfDay ?? '–', e.breakMin]] }, y + 1, 9)
-    y = addTable(p, { head: [t.depot, t.travel, t.atChantier, t.returnTravel, t.total], rows: [[fmtDur(c.depot), fmtDur(c.travel), fmtDur(c.chantier), fmtDur(c.returnTravel), fmtDur(c.total)]] }, y - 3, 9)
+    p.doc.setFontSize(11); p.doc.text(`${t.chantier}: ${chantierNames(e) || '—'}`, 14, y); y += 2
+    const multi = Boolean(e.legs?.length)
+    y = addTable(p, { head: [t.greenArrival, t.greenDeparture, ...(multi ? [] : [t.chantierArrival, t.chantierDeparture]), t.endOfDay, t.breakMin],
+      rows: [[e.greenArrival ?? '–', e.greenDeparture ?? '–', ...(multi ? [] : [e.chantierArrival ?? '–', e.chantierDeparture ?? '–']), e.endOfDay ?? '–', e.breakMin]] }, y + 1, 9)
+    const st = stopsTable([e], t)
+    if (st) y = addTable(p, st, y - 3, 9)
+    y = addTable(p, { head: [t.depot, t.travel, t.atChantier, ...(c.between ? [t.travelBetween] : []), t.returnTravel, t.total],
+      rows: [[fmtDur(c.depot), fmtDur(c.travel), fmtDur(c.chantier), ...(c.between ? [fmtDur(c.between)] : []), fmtDur(c.returnTravel), fmtDur(c.total)]] }, y - 3, 9)
     if (e.notes) { p.doc.setFontSize(9); p.doc.text(`${t.notes}: ${e.notes}`, 14, y - 2, { maxWidth: 180 }); y += 8 }
   }
   p.doc.setFontSize(12); p.doc.text(`${t.total}: ${fmtDur(total)}`, 14, y); y += 8
