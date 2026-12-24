@@ -1,9 +1,14 @@
 import { useI18n } from '../lib/i18n'
 import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { isNative } from '../lib/notify'
+import { loadWidgetPrefs, saveWidgetPrefs, type WidgetPrefs } from '../lib/widget'
 import CloudSettings from '../components/CloudSettings'
 
 export default function Settings() {
   const { t, lang, setLang, theme, setTheme } = useI18n()
+  const [wp, setWp] = useState(loadWidgetPrefs)
+  const setW = (p: WidgetPrefs) => { setWp(p); saveWidgetPrefs(p) }
   const Seg = <T extends string>({ value, set, opts }: { value: T; set: (v: T) => void; opts: [T, string][] }) => (
     <div className="grid grid-cols-2 gap-2">
       {opts.map(([v, l]) => <button key={v} onClick={() => set(v)} aria-pressed={value === v} className={value === v ? 'btn-primary' : 'btn-ghost'}>{l}</button>)}
@@ -16,6 +21,12 @@ export default function Settings() {
       <div className="card"><div className="h-sec">{t.theme}</div>
         <Seg value={theme} set={setTheme} opts={[['dark', t.dark], ['light', t.light]]} /></div>
       <Link to="/notifications" className="card flex min-h-[56px] items-center justify-between font-semibold hover:border-volt"><span>🔔 {t.notifSettingsLink}</span><span>›</span></Link>
+      {isNative() && <div className="card space-y-3"><div className="h-sec">{t.widgetSettings}</div>
+        <div className="text-xs font-semibold text-slate-500">{t.widgetSize}</div>
+        <div className="grid grid-cols-3 gap-2">{(['S', 'M', 'L'] as const).map(s => <button key={s} aria-pressed={wp.size === s} onClick={() => setW({ ...wp, size: s })} className={wp.size === s ? 'btn-primary' : 'btn-ghost'}>{s === 'S' ? t.sizeS : s === 'M' ? t.sizeM : t.sizeL}</button>)}</div>
+        <div className="text-xs font-semibold text-slate-500">{t.widgetBg}</div>
+        <Seg value={wp.light ? 'light' : 'dark'} set={v => setW({ ...wp, light: v === 'light' })} opts={[['dark', t.dark], ['light', t.light]]} />
+        <p className="text-xs text-slate-500">{t.widgetHint}</p></div>}
       <CloudSettings />
       <p className="text-xs text-slate-500">{t.offlineNote}</p>
     </div>

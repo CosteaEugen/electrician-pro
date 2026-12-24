@@ -13,14 +13,17 @@ import org.json.JSONObject;
 public class ItemsWidgetService extends RemoteViewsService {
     @Override
     public RemoteViewsFactory onGetViewFactory(Intent intent) {
-        return new Factory(getApplicationContext());
+        return new Factory(getApplicationContext(), intent.getIntExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, 0));
     }
 
     static class Factory implements RemoteViewsFactory {
         private final Context ctx;
+        private final int widgetId;
+        private String size = "M";
+        private boolean light = false;
         private final List<String[]> rows = new ArrayList<>();
 
-        Factory(Context ctx) { this.ctx = ctx; }
+        Factory(Context ctx, int widgetId) { this.ctx = ctx; this.widgetId = widgetId; }
 
         @Override public void onCreate() { }
 
@@ -29,6 +32,8 @@ public class ItemsWidgetService extends RemoteViewsService {
             rows.clear();
             try {
                 JSONObject o = new JSONObject(ctx.getSharedPreferences(ItemsWidgetProvider.PREFS, Context.MODE_PRIVATE).getString("data", "{}"));
+                size = o.optString("size", "M");
+                light = o.optBoolean("light", false);
                 JSONArray a = o.optJSONArray("items");
                 if (a == null) return;
                 for (int i = 0; i < a.length(); i++) {
@@ -46,9 +51,21 @@ public class ItemsWidgetService extends RemoteViewsService {
             RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_item);
             if (pos < 0 || pos >= rows.size()) return v;
             String[] r = rows.get(pos);
+            float[] sz = ItemsWidgetProvider.sizes(size);
+            // compact when the widget is resized small: names only, no detail line
+            boolean compact = false;
+            try {
+                compact = android.appwidget.AppWidgetManager.getInstance(ctx).getAppWidgetOptions(widgetId)
+                        .getInt(android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 200) < 130;
+            } catch (Exception ignored) { }
+            v.setInt(R.id.widget_item_root, "setBackgroundResource", light ? R.drawable.widget_row_light : R.drawable.widget_row_dark);
             v.setTextViewText(R.id.widget_item_name, r[0]);
+            v.setTextColor(R.id.widget_item_name, light ? 0xFF0F172A : 0xFFFFFFFF);
+            v.setTextViewTextSize(R.id.widget_item_name, android.util.TypedValue.COMPLEX_UNIT_SP, sz[2]);
             v.setTextViewText(R.id.widget_item_sub, r[1]);
-            v.setViewVisibility(R.id.widget_item_sub, r[1].isEmpty() ? View.GONE : View.VISIBLE);
+            v.setTextColor(R.id.widget_item_sub, light ? 0xFF64748B : 0xFF94A3B8);
+            v.setTextViewTextSize(R.id.widget_item_sub, android.util.TypedValue.COMPLEX_UNIT_SP, sz[3]);
+            v.setViewVisibility(R.id.widget_item_sub, (r[1].isEmpty() || compact) ? View.GONE : View.VISIBLE);
             v.setOnClickFillInIntent(R.id.widget_item_root, new Intent());
             return v;
         }

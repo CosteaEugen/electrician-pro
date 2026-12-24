@@ -63,6 +63,6 @@ describe('home-screen widget list', () => {
       mk({ id: '6', name: 'Invertor', forDate: '2026-12-26', remindAt: new Date(2026, 11, 26, 7, 5).getTime() }),
     ], RO, now)
     expect(p.items.map(i => i.n)).toEqual(['Azi', 'Mâine A', 'Invertor'])
-    expect(p.items[1].s).toBe('Mâine · 2 buc.'); expect(p.items[2].s).toBe('26.12 · 🔔 07:05'); expect(p.title).toContain('(3)')
+    expect(p.items[1].s).toBe('Mâine · 2 buc.'); expect(p.items[2].s).toBe('26.12 · 🔔 07:05'); expect(p.count).toBe(3)
   })
 })

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useI18n } from './i18n'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
-import { pushWidget } from './widget'
+import { pushWidget, loadWidgetPrefs } from './widget'
 import { applySchedule, isNative, loadReminders, saveReminders, syncItemNotifications, webItemTick, webTick, type Reminder } from './notify'
 
 export const useDefaultTexts = () => {
@@ -34,10 +34,12 @@ export function useReminderEngine() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, lang])
   // Home-screen widget: always show the current list of materials to prepare.
+  const [wp, setWp] = useState(loadWidgetPrefs)
+  useEffect(() => { const f = () => setWp(loadWidgetPrefs()); window.addEventListener('ep-widget', f); return () => window.removeEventListener('ep-widget', f) }, [])
   const mats = useLiveQuery(() => db.items.filter(i => i.kind === 'material').toArray(), [])
   const matKey = JSON.stringify((mats ?? []).map(i => [i.id, i.name, i.qty, i.unit, i.forDate, i.prepared, i.remindAt, i.deletedAt ?? 0]))
   useEffect(() => {
     if (mats && isNative()) pushWidget(mats, t).catch(() => { /* widget is optional */ })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matKey, lang])
+  }, [matKey, lang, wp])
 }

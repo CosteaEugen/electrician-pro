@@ -20,17 +20,45 @@ public class ItemsWidgetProvider extends AppWidgetProvider {
         mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list);
     }
 
+    @Override
+    public void onAppWidgetOptionsChanged(Context ctx, AppWidgetManager mgr, int id, android.os.Bundle options) {
+        // the user resized the widget: redraw so the compact layout kicks in / out
+        mgr.updateAppWidget(id, build(ctx, id));
+        mgr.notifyAppWidgetViewDataChanged(id, R.id.widget_list);
+    }
+
+    /** Size steps S / M / L → text sizes in sp: {title, count, name, sub} */
+    static float[] sizes(String s) {
+        if ("S".equals(s)) return new float[] { 14, 11, 12, 10 };
+        if ("L".equals(s)) return new float[] { 18, 13, 16, 12 };
+        return new float[] { 16, 12, 14, 11 };
+    }
+
     static RemoteViews build(Context ctx, int id) {
         RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.widget_items);
         String title = "Materiale";
         String empty = "";
+        String count = "0";
+        String size = "M";
+        boolean light = false;
         try {
             JSONObject o = new JSONObject(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("data", "{}"));
             title = o.optString("title", title);
             empty = o.optString("empty", "");
+            count = String.valueOf(o.optInt("count", 0));
+            size = o.optString("size", "M");
+            light = o.optBoolean("light", false);
         } catch (Exception ignored) { }
+        float[] sz = sizes(size);
+        v.setInt(R.id.widget_root, "setBackgroundResource", light ? R.drawable.widget_bg_light : R.drawable.widget_bg_dark);
         v.setTextViewText(R.id.widget_title, title);
+        v.setTextColor(R.id.widget_title, light ? 0xFFB45309 : 0xFFF5B800);
+        v.setTextViewTextSize(R.id.widget_title, android.util.TypedValue.COMPLEX_UNIT_SP, sz[0]);
+        v.setTextViewText(R.id.widget_count, count);
+        v.setTextViewTextSize(R.id.widget_count, android.util.TypedValue.COMPLEX_UNIT_SP, sz[1]);
         v.setTextViewText(R.id.widget_empty, empty);
+        v.setTextColor(R.id.widget_empty, light ? 0xFF64748B : 0xFF94A3B8);
+        v.setTextViewTextSize(R.id.widget_empty, android.util.TypedValue.COMPLEX_UNIT_SP, sz[2]);
 
         Intent svc = new Intent(ctx, ItemsWidgetService.class);
         svc.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
