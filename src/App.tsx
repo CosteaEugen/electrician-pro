@@ -12,10 +12,14 @@ const Ohm = lazy(() => import('./pages/Ohm'))
 const Notifications = lazy(() => import('./pages/Notifications'))
 import { useReminderEngine } from './lib/useReminders'
 import { startAutoSync } from './lib/sync'
+import { startHaptics, syncSystemBars } from './lib/native'
+import Welcome from './components/Welcome'
 
 export default function App() {
-  const { t } = useI18n()
+  const { t, theme } = useI18n()
   useReminderEngine()
+  useEffect(() => startHaptics(), [])
+  useEffect(() => syncSystemBars(theme), [theme])
   useEffect(() => startAutoSync(), [])
   const [menu, setMenu] = useState(false)
   const loc = useLocation()
@@ -30,12 +34,13 @@ export default function App() {
 
   return (
     <div className="min-h-screen lg:flex">
+      <Welcome />
       <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 lg:block">
         <div className="mb-4 flex items-center gap-2 px-3 py-3 text-lg font-extrabold"><span className="text-volt">⚡</span>{t.appName}</div>
         <nav className="space-y-1">{NAV.map(n => link(n))}</nav>
       </aside>
       <div className="flex min-h-screen flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
           <h1 className="text-lg font-extrabold"><span className="text-volt lg:hidden">⚡ </span>{t[cur.key]}</h1>
           <button className="btn-ghost lg:hidden" onClick={() => setMenu(true)} aria-label={t.menu}>☰ {t.menu}</button>
         </header>

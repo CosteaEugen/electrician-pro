@@ -7,6 +7,7 @@ import { lastBackup, makeBackup, restoreBackup } from '../lib/backup'
 import { downloadFile } from '../lib/files'
 import { fmtDate } from '../lib/time'
 import { loadWidgetPrefs, saveWidgetPrefs, type WidgetPrefs } from '../lib/widget'
+import { APP_VERSION } from '../lib/native'
 import CloudSettings from '../components/CloudSettings'
 
 export default function Settings() {
@@ -62,6 +63,7 @@ export default function Settings() {
         <p className="text-xs text-slate-500">{t.backupHint}</p></div>
       <CloudSettings />
       <p className="text-xs text-slate-500">{t.offlineNote}</p>
+      <p className="text-center text-xs text-slate-500">ELECTRICIAN PRO · {t.versionLabel} {APP_VERSION}</p>
     </div>
   )
 }

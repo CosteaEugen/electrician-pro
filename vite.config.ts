@@ -3,7 +3,9 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const build = process.env.GITHUB_RUN_NUMBER
 export default defineConfig({
+  define: { __APP_VERSION__: JSON.stringify(build ? `1.${build}` : '1.dev') },
   plugins: [
     react(),
     VitePWA({
