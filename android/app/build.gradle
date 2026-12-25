@@ -16,6 +16,15 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Fixed signing key: every build is signed the same way, so a new APK installs OVER the old one and keeps all data.
+    signingConfigs {
+        debug {
+            storeFile file('ep.keystore')
+            storePassword 'electricianpro'
+            keyAlias 'ep'
+            keyPassword 'electricianpro'
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false

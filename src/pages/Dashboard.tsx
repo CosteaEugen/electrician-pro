@@ -4,6 +4,9 @@ import ActionPanel from '../components/ActionPanel'
 import { useEntries, useNow, nowMin } from '../lib/hooks'
 import { fmtDate, fmtDur, lastStop, phaseOf, sumTotals, weekStart } from '../lib/time'
 import { loadGoal, overtimeMin } from '../lib/goal'
+import { lastBackup } from '../lib/backup'
+import { db } from '../lib/db'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { NAV } from '../nav'
 import { useItems } from '../lib/hooks2'
 import { loadReminders, nextReminders, textOf } from '../lib/notify'
@@ -22,6 +25,9 @@ export default function Dashboard() {
   const ws = weekStart(today)
   const weekMin = sumTotals(useEntries(ws, addDays(ws, 6)) ?? [], nowMin(now))
   const goal = loadGoal(), over = overtimeMin(weekMin, goal)
+  const hasData = useLiveQuery(async () => (await db.entries.count()) + (await db.items.count()) > 0, [])
+  const lb = lastBackup(), bkAge = lb ? Math.floor((now.getTime() - lb) / 86400000) : undefined
+  const needBackup = hasData && (bkAge === undefined || bkAge >= 14)
   const tmr = addDays(today, 1)
   const prepItems = useItems(null, tmr)
   const todoMat = prepItems.filter(i => i.kind === 'material' && !i.prepared)
@@ -50,6 +56,7 @@ export default function Dashboard() {
             </div>)}
         </div>
       </div>
+      {needBackup && <Link to="/settings" className="card block border-orange-400 hover:border-volt"><div className="text-sm font-semibold">💾 {bkAge === undefined ? t.backupNudgeNever : t.backupNudgeOld(bkAge)}</div></Link>}
       <ActionPanel />
       <div className="grid gap-3 sm:grid-cols-3">
         <Link to="/tomorrow" className="card block hover:border-volt"><div className="h-sec">{t.dashMaterials}</div>
