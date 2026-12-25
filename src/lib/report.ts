@@ -1,5 +1,5 @@
 import type { Dict } from './i18n'
-import { stopsTable, type Cell, type Table } from './reportData'
+import { ascii, stopsTable, type Cell, type Table } from './reportData'
 import { fmtDur, calc, chantierNames, parseDate } from './time'
 import type { Item, Prep, TimeEntry } from './types'
 import fontUrl from '../assets/DejaVuSans.ttf?url'
@@ -11,6 +11,9 @@ async function newPdf(landscape: boolean) {
   // Unicode font: standard PDF fonts cannot print ă ș ț
   const buf = await (await fetch(fontUrl)).arrayBuffer()
   let bin = ''; const u8 = new Uint8Array(buf); for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode(...u8.subarray(i, i + 0x8000))
+  // everything printed is plain ASCII (same as the Excel/CSV exports)
+  const text = doc.text.bind(doc)
+  doc.text = ((s: string | string[], ...rest: unknown[]) => (text as (...a: unknown[]) => unknown)(Array.isArray(s) ? s.map(ascii) : ascii(String(s)), ...rest)) as typeof doc.text
   doc.addFileToVFS('DejaVuSans.ttf', btoa(bin)); doc.addFont('DejaVuSans.ttf', 'DejaVu', 'normal'); doc.setFont('DejaVu')
   return { doc, table: autoTable.default }
 }
@@ -23,7 +26,7 @@ const head = (p: Pdf, title: string, sub: string, t: Dict) => {
 const lastY = (p: Pdf) => (p.doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY
 function addTable(p: Pdf, tb: Table, y: number, fs = 10) {
   const small = tb.head.length <= 4 // few columns: size to content instead of stretching across the page
-  p.table(p.doc, { startY: y, head: [tb.head], body: tb.rows.map(r => r.map(String)), foot: tb.foot ? [tb.foot.map(String)] : undefined, theme: 'grid',
+  p.table(p.doc, { startY: y, head: [tb.head.map(ascii)], body: tb.rows.map(r => r.map(v => ascii(String(v)))), foot: tb.foot ? [tb.foot.map(v => ascii(String(v)))] : undefined, theme: 'grid',
     tableWidth: small ? 'wrap' : 'auto', showFoot: 'lastPage',
     styles: { font: 'DejaVu', fontSize: fs, cellPadding: 2.2, lineColor: [203, 213, 225], lineWidth: 0.2, textColor: [15, 23, 42], valign: 'middle' },
     headStyles: { fillColor: [15, 23, 42], textColor: [245, 184, 0], font: 'DejaVu', fontStyle: 'normal', halign: 'center', valign: 'middle' },
@@ -57,15 +60,15 @@ export async function tablesToXlsx(sheets: { name: string; table: Table }[]): Pr
     const st = { ...line, alignVertical: 'center' as const, ...(foot ? { fontWeight: 'bold' as const, backgroundColor: '#FEF3C7' } : zebra ? { backgroundColor: '#F1F5F9' } : {}),
       ...(typeof v === 'number' || isTime(v) || isDur(v) ? { align: 'center' as const } : { align: 'left' as const, wrap: true }) }
     if (typeof v === 'number') return { type: Number, value: v, ...(Number.isInteger(v) ? {} : { format: '0.00' }), ...st }
-    return { type: String, value: String(v), ...st }
+    return { type: String, value: ascii(String(v)), ...st }
   }
   const data = sheets.map(s => {
     const all = [s.table.head, ...s.table.rows, ...(s.table.foot ? [s.table.foot] : [])]
     // column width = longest content (+ padding), so nothing is cut off or shown as ####
     const columns = s.table.head.map((_h, c) => ({ width: Math.min(40, Math.max(11, ...all.map((r, i) => (i === 0 ? Math.ceil(String(r[c]).length / 2) : String(r[c] ?? '').length)) .map(n => n + 3))) }))
     return {
-      sheet: s.name.slice(0, 31).replace(/[\\/?*[\]:]/g, ' '), columns,
-      data: [s.table.head.map(h => ({ type: String, value: h, ...head, height: 34 })),
+      sheet: ascii(s.name).slice(0, 31).replace(/[\\/?*[\]:]/g, ' '), columns,
+      data: [s.table.head.map(h => ({ type: String, value: ascii(h), ...head, height: 34 })),
         ...s.table.rows.map((r, i) => r.map(v => cell(v, false, i % 2 === 1))), ...(s.table.foot ? [s.table.foot.map(v => cell(v, true, false))] : [])],
       stickyRowsCount: 1, orientation: 'landscape' as const,
     }

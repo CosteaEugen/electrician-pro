@@ -50,6 +50,7 @@ describe('item notifications', () => {
 })
 
 import { widgetPayload } from './widget'
+import { ascii } from './reportData'
 import { dict } from './i18n'
 const RO = dict.ro
 describe('home-screen widget list', () => {
@@ -64,5 +65,13 @@ describe('home-screen widget list', () => {
     ], RO, now)
     expect(p.items.map(i => i.n)).toEqual(['Azi', 'Mâine A', 'Invertor'])
     expect(p.items[1].s).toBe('Mâine · 2 buc.'); expect(p.items[2].s).toBe('26.12 · 🔔 07:05'); expect(p.count).toBe(3)
+  })
+})
+
+describe('export text is plain ASCII', () => {
+  it('drops Romanian and French accents and fancy symbols', () => {
+    expect(ascii('Șantier Ștefan – Pauză, țeavă, înapoi, âă')).toBe('Santier Stefan - Pauza, teava, inapoi, aa')
+    expect(ascii('Détail à l’heure → café «x» …')).toBe("Detail a l'heure > cafe \"x\" ...")
+    expect(ascii('Raport 24.12.2026 · 9h00')).toBe('Raport 24.12.2026 - 9h00')
   })
 })

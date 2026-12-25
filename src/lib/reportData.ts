@@ -65,4 +65,7 @@ export function prepTable(items: Item[], preps: Prep[], t: Dict): Table {
   })
   return { head: [t.date, t.chantier, t.materials, t.tools, t.documents, t.progress], rows }
 }
-export const toCsv = (tb: Table) => '\ufeff' + [tb.head, ...tb.rows, ...(tb.foot ? [tb.foot] : [])].map(r => r.map(v => `"${(typeof v === 'number' && !Number.isInteger(v) ? String(v).replace('.', ',') : String(v)).replace(/"/g, '""')}"`).join(';')).join('\r\n')
+/** Exports are plain ASCII: Excel (especially on phones) garbles ă â î ș ț é è … , so the accents are dropped (ș→s, ă→a, é→e). */
+export const ascii = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[–—−]/g, '-').replace(/[·•]/g, '-').replace(/→|➜/g, '>').replace(/[‘’ʼ]/g, "'").replace(/[„“”«»]/g, '"').replace(/…/g, '...').replace(/\u00a0|\u202f/g, ' ').replace(/[^\x00-\x7e]/g, '')
+export const toCsv = (tb: Table) => '\ufeff' + [tb.head, ...tb.rows, ...(tb.foot ? [tb.foot] : [])].map(r => r.map(v => `"${ascii(typeof v === 'number' && !Number.isInteger(v) ? String(v).replace('.', ',') : String(v)).replace(/"/g, '""')}"`).join(';')).join('\r\n')
