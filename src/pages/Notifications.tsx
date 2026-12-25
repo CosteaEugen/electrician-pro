@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useI18n } from '../lib/i18n'
-import { applySchedule, DEFAULT_REMINDERS, isNative, loadPrefs, pendingCount, permission, playSound, requestPermission, savePrefs, sendTest, textOf, type Perm, type Prefs, type Reminder, type SoundId } from '../lib/notify'
+import { applySchedule, DEFAULT_REMINDERS, isNative, loadForgot, saveForgot, loadPrefs, pendingCount, permission, playSound, requestPermission, savePrefs, sendTest, textOf, type Perm, type Prefs, type Reminder, type SoundId } from '../lib/notify'
 import { useDefaultTexts, useReminderState } from '../lib/useReminders'
 
 export default function Notifications() {
@@ -9,6 +9,8 @@ export default function Notifications() {
   const [perm, setPerm] = useState<Perm>('prompt'); const [count, setCount] = useState(0)
   const [msg, setMsg] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null)
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
+  const [fg, setFg] = useState(loadForgot)
+  const setForgot = (f: typeof fg) => { setFg(f); saveForgot(f) }
   const [draft, setDraft] = useState<{ text: string; time: string; days: number[] } | null>(null)
 
   const refresh = async () => { setPerm(await permission()); setCount(await pendingCount()) }
@@ -61,6 +63,17 @@ export default function Notifications() {
             <span className={`block h-6 w-6 rounded-full bg-white transition-transform ${prefs.vibration ? 'translate-x-6' : ''}`} /></button>
           <span className="text-sm font-semibold">{t.vibrationLabel}</span></div>
         <p className="text-xs text-slate-500">{t.soundNote}</p>
+      </div>
+
+      <div className="card space-y-3">
+        <div className="h-sec">{t.forgotTitle}</div>
+        <div className="flex items-center gap-3">
+          <button aria-pressed={fg.enabled} aria-label={t.forgotOn} onClick={() => setForgot({ ...fg, enabled: !fg.enabled })}
+            className={`h-8 w-14 shrink-0 rounded-full p-1 transition-colors ${fg.enabled ? 'bg-emerald-500' : 'bg-slate-400'}`}>
+            <span className={`block h-6 w-6 rounded-full bg-white transition-transform ${fg.enabled ? 'translate-x-6' : ''}`} /></button>
+          <span className="text-sm font-semibold">{t.forgotOn}</span></div>
+        {fg.enabled && <div><label htmlFor="forgot-time">{t.forgotTime}</label><input id="forgot-time" type="time" className="!w-36" value={fg.time} onChange={e => e.target.value && setForgot({ ...fg, time: e.target.value })} /></div>}
+        <p className="text-xs text-slate-500">{t.forgotHint}</p>
       </div>
 
       {list.map(r => (

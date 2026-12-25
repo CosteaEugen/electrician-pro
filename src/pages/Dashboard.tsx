@@ -2,7 +2,8 @@ import { Link } from 'react-router-dom'
 import { useI18n } from '../lib/i18n'
 import ActionPanel from '../components/ActionPanel'
 import { useEntries, useNow, nowMin } from '../lib/hooks'
-import { fmtDate, fmtDur, lastStop, phaseOf, sumTotals } from '../lib/time'
+import { fmtDate, fmtDur, lastStop, phaseOf, sumTotals, weekStart } from '../lib/time'
+import { loadGoal, overtimeMin } from '../lib/goal'
 import { NAV } from '../nav'
 import { useItems } from '../lib/hooks2'
 import { loadReminders, nextReminders, textOf } from '../lib/notify'
@@ -18,6 +19,9 @@ export default function Dashboard() {
   const current = open ?? entries[entries.length - 1]
   const phase = phaseOf(open ?? (entries.length ? entries[entries.length - 1] : undefined))
   const total = sumTotals(entries, nowMin(now))
+  const ws = weekStart(today)
+  const weekMin = sumTotals(useEntries(ws, addDays(ws, 6)) ?? [], nowMin(now))
+  const goal = loadGoal(), over = overtimeMin(weekMin, goal)
   const tmr = addDays(today, 1)
   const prepItems = useItems(null, tmr)
   const todoMat = prepItems.filter(i => i.kind === 'material' && !i.prepared)
@@ -37,6 +41,13 @@ export default function Dashboard() {
             <div className="h-sec">{t.hoursToday}</div>
             <div className="text-3xl font-extrabold tabular-nums text-volt-dark dark:text-volt">{fmtDur(total)}{open && <span className="ml-2 text-xs font-semibold uppercase text-emerald-500">{t.running}</span>}</div>
           </div>
+          {goal > 0 && (
+            <div className="col-span-2">
+              <div className="flex items-baseline justify-between"><div className="h-sec">{t.thisWeek}</div>
+                <div className="text-sm font-bold tabular-nums">{fmtDur(weekMin)} / {goal}{t.hoursUnit}{over > 0 && <span className="ml-2 text-orange-500">+{fmtDur(over)} {t.overtime.toLowerCase()}</span>}</div></div>
+              <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700" role="progressbar" aria-valuemin={0} aria-valuemax={goal * 60} aria-valuenow={weekMin}>
+                <div className={`h-full rounded-full ${over > 0 ? 'bg-orange-500' : 'bg-volt'}`} style={{ width: `${Math.min(100, (weekMin / (goal * 60)) * 100)}%` }} /></div>
+            </div>)}
         </div>
       </div>
       <ActionPanel />

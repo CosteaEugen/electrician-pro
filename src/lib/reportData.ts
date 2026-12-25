@@ -1,3 +1,4 @@
+import { overtimeMin } from './goal'
 import { addDays, calc, chantierNames, chantierShares, fmtDur, isoWeek, lastStop, parseDate, weekStart } from './time'
 import type { Dict } from './i18n'
 import type { Item, Prep, TimeEntry } from './types'
@@ -43,11 +44,27 @@ export function chantierTable(list: TimeEntry[], t: Dict): Table {
   for (const e of list) for (const sh of chantierShares(calc(e))) { const v = m.get(sh.chantier) ?? { min: 0, days: new Set() }; v.min += sh.min; v.days.add(e.date); m.set(sh.chantier, v) }
   return { head: [t.chantier, t.days, t.hours], rows: [...m].sort((a, b) => b[1].min - a[1].min).map(([k, v]) => [k, v.days.size, fmtDur(v.min)]) }
 }
-export function weekTable(list: TimeEntry[], t: Dict): Table {
+export function weekTable(list: TimeEntry[], t: Dict, goalHours = 0): Table {
   const m = new Map<string, number>()
   for (const e of list) { const k = weekStart(e.date); m.set(k, (m.get(k) ?? 0) + calc(e).total) }
-  const range = (k: string) => { const a = parseDate(k), b = parseDate(addDays(k, 6)); return `${p2(a.getDate())}.${p2(a.getMonth() + 1)} – ${p2(b.getDate())}.${p2(b.getMonth() + 1)}.${b.getFullYear()}` }
-  return { head: [t.week, t.date, t.hours], rows: [...m].sort().map(([k, v]) => [isoWeek(k), range(k), fmtDur(v)]) }
+  const range = (k: string) => { const a = parseDate(k), b = parseDate(addDays(k, 6)); return `${p2(a.getDate())}.${p2(a.getMonth() + 1)} - ${p2(b.getDate())}.${p2(b.getMonth() + 1)}.${b.getFullYear()}` }
+  const ot = goalHours > 0
+  return { head: [t.week, t.date, t.hours, ...(ot ? [t.overtime] : [])],
+    rows: [...m].sort().map(([k, v]) => [isoWeek(k), range(k), fmtDur(v), ...(ot ? [overtimeMin(v, goalHours) ? fmtDur(overtimeMin(v, goalHours)) : ''] : [])]) }
+}
+/** Job sheet: every day worked at one chantier (all months), with time on site and the share of the day (travel included). */
+export function chantierDetail(all: TimeEntry[], name: string, t: Dict): Table {
+  const key = name.trim().toLowerCase()
+  const days = all.filter(e => !e.deletedAt && calc(e).stops.some(s => s.chantier.trim().toLowerCase() === key)).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+  let site = 0, share = 0
+  const rows = days.map(e => {
+    const c = calc(e), mine = c.stops.filter(s => s.chantier.trim().toLowerCase() === key)
+    const onSite = mine.reduce((s, x) => s + x.onSite, 0)
+    const sh = chantierShares(c).filter(x => x.chantier.toLowerCase() === key).reduce((s, x) => s + x.min, 0)
+    site += onSite; share += sh
+    return [dayLabel(e.date, t), mine[0].arrival ?? '', mine[mine.length - 1].departure ?? '', fmtDur(onSite), fmtDur(sh), e.notes ?? '']
+  })
+  return { head: [t.date, t.chantierArrival, t.chantierDeparture, t.atChantier, t.allocatedHours, t.notes], rows, foot: ['', '', '', fmtDur(site), fmtDur(share), `${rows.length} ${t.days}`] }
 }
 export function itemsTable(items: Item[], preps: Prep[], t: Dict): Table {
   const kind = (k: string) => (k === 'material' ? t.materials : k === 'tool' ? t.tools : t.documents)

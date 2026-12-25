@@ -3,7 +3,8 @@ import { useI18n } from './i18n'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
 import { pushWidget, loadWidgetPrefs } from './widget'
-import { applySchedule, isNative, loadReminders, saveReminders, syncItemNotifications, webItemTick, webTick, type Reminder } from './notify'
+import { openEntryToday } from './db'
+import { applySchedule, isNative, loadForgot, loadReminders, saveReminders, syncItemNotifications, syncOpenDayReminder, webForgotTick, webItemTick, webTick, type Reminder } from './notify'
 
 export const useDefaultTexts = () => {
   const { t } = useI18n()
@@ -21,7 +22,7 @@ export function useReminderEngine() {
   const lang = JSON.stringify(defaults)
   useEffect(() => {
     if (isNative()) { applySchedule(loadReminders(), defaults, t.appName).catch(() => { /* shown on the Notifications page */ }); return }
-    const tick = () => { webTick(loadReminders(), defaults, t.appName); void webItemTick(t.appName, t.itemRemBody) }
+    const tick = () => { webTick(loadReminders(), defaults, t.appName); void webItemTick(t.appName, t.itemRemBody); void openEntryToday().then(o => webForgotTick(!!o, loadForgot(), t.appName, t.forgotBody)) }
     const iv = setInterval(tick, 20000)
     return () => clearInterval(iv)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -42,4 +43,13 @@ export function useReminderEngine() {
     if (mats && isNative()) pushWidget(mats, t).catch(() => { /* widget is optional */ })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matKey, lang, wp])
+  // Forgot to finish the day: one alarm while today's day is open.
+  const openEntry = useLiveQuery(() => openEntryToday().then(o => o ?? null), [])
+  const [fg, setFg] = useState(loadForgot)
+  useEffect(() => { const f = () => setFg(loadForgot()); window.addEventListener('ep-forgot', f); return () => window.removeEventListener('ep-forgot', f) }, [])
+  const isOpen = openEntry === undefined ? undefined : openEntry !== null
+  useEffect(() => {
+    if (isOpen !== undefined && isNative()) syncOpenDayReminder(isOpen, fg, t.appName, t.forgotBody).catch(() => { /* optional */ })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, fg, lang])
 }

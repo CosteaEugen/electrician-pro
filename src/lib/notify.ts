@@ -85,7 +85,7 @@ export async function pendingCount(): Promise<number> { return isNative() ? (awa
  */
 export async function applySchedule(list: Reminder[], defaults: Record<string, string>, title: string): Promise<number> {
   if (!isNative()) return 0
-  const pending = (await LocalNotifications.getPending()).notifications.filter(n => n.id < ITEM_BASE) // item notifications are managed separately
+  const pending = (await LocalNotifications.getPending()).notifications.filter(n => n.id < OPEN_ID) // item and open-day notifications are managed separately
   if (pending.length) await LocalNotifications.cancel({ notifications: pending.map(n => ({ id: n.id })) })
   if ((await LocalNotifications.checkPermissions()).display !== 'granted') return 0
   const channelId = await ensureChannel(loadPrefs(), title)
@@ -166,4 +166,35 @@ export async function webItemTick(title: string, body: (name: string) => string,
     localStorage.setItem(k, String(i.remindAt))
     navigator.serviceWorker?.ready.then(reg => reg.showNotification(title, { body: body(i.name), icon: '/icon-192.png', tag: i.id })).catch(() => new Notification(title, { body: body(i.name) }))
   }
+}
+
+// ───────── "you forgot to finish the day" ─────────
+export const OPEN_ID = 900_000
+export interface Forgot { enabled: boolean; time: string }
+const FKEY = 'ep.forgot'
+export const loadForgot = (): Forgot => { try { return { enabled: true, time: '18:00', ...JSON.parse(localStorage.getItem(FKEY) || '{}') } } catch { return { enabled: true, time: '18:00' } } }
+export const saveForgot = (f: Forgot) => { try { localStorage.setItem(FKEY, JSON.stringify(f)) } catch { /* ignore */ } window.dispatchEvent(new Event('ep-forgot')) }
+/** When to nudge: at the chosen time today; if that has passed (late start), one hour from now. */
+export function forgotAt(f: Forgot, now: Date): Date {
+  const [h, m] = f.time.split(':').map(Number)
+  const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m)
+  return at.getTime() > now.getTime() + 60_000 ? at : new Date(now.getTime() + 3600_000)
+}
+/** Native: one alarm while today's day is open (set when the day starts, removed by FINISH ZI). */
+export async function syncOpenDayReminder(open: boolean, f: Forgot, title: string, body: string, now = new Date()): Promise<void> {
+  if (!isNative()) return
+  await LocalNotifications.cancel({ notifications: [{ id: OPEN_ID }] })
+  if (!open || !f.enabled || (await LocalNotifications.checkPermissions()).display !== 'granted') return
+  const channelId = await ensureChannel(loadPrefs(), title)
+  await LocalNotifications.schedule({ notifications: [{ id: OPEN_ID, title, body, channelId, schedule: { at: forgotAt(f, now), allowWhileIdle: true } }] })
+}
+/** Web/PWA fallback (every 20 s while the app is open): once per day, when the day is still open after the chosen time. */
+export async function webForgotTick(open: boolean, f: Forgot, title: string, body: string, now = new Date()) {
+  if (!open || !f.enabled || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+  const [h, m] = f.time.split(':').map(Number)
+  if (now.getHours() * 60 + now.getMinutes() < h * 60 + m) return
+  const k = 'ep.forgotFired', today = fmtDate(now)
+  if (localStorage.getItem(k) === today) return
+  localStorage.setItem(k, today)
+  navigator.serviceWorker?.ready.then(reg => reg.showNotification(title, { body, icon: '/icon-192.png', tag: 'open-day' })).catch(() => new Notification(title, { body }))
 }
