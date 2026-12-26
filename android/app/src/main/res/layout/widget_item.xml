@@ -6,7 +6,7 @@
     android:background="@drawable/widget_row_dark"
     android:orientation="horizontal">
 
-    <View
+    <FrameLayout
         android:layout_width="4dp"
         android:layout_height="match_parent"
         android:background="#F5B800" />
