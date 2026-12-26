@@ -1,0 +1,9 @@
+
+be.electricianpro.app.WidgetTest:.
+be.electricianpro.app.FolderTest:.
+
+Time: 63.887
+
+OK (2 tests)
+
+
