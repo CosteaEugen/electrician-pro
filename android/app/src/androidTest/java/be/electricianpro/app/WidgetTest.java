@@ -55,7 +55,7 @@ public class WidgetTest {
                 host.startListening();
                 AppWidgetProviderInfo info = mgr.getAppWidgetInfo(id);
                 view[0] = host.createView(a, id, info);
-                a.setContentView(view[0], new ViewGroup.LayoutParams(900, 700));
+                a.setContentView(view[0], new ViewGroup.LayoutParams(a.getResources().getDisplayMetrics().widthPixels, 700));
             });
             ItemsWidgetProvider.refresh(ctx);
             Thread.sleep(8000);
@@ -69,6 +69,9 @@ public class WidgetTest {
             Log.i("WidgetTest", "TREE " + tree[0]);
             Bitmap shot = ui.takeScreenshot();
             try (FileOutputStream out = new FileOutputStream(new File(ctx.getExternalFilesDir(null), "widget.png"))) { shot.compress(Bitmap.CompressFormat.PNG, 90, out); }
+            Thread.sleep(500);
+            Bitmap before = ui.takeScreenshot();
+            try (FileOutputStream out = new FileOutputStream(new File(ctx.getExternalFilesDir(null), "before.png"))) { before.compress(Bitmap.CompressFormat.PNG, 90, out); }
             assertEquals("rows in widget, tree:" + tree[0], 2, rows[0]);
             assertTrue("item text, tree:" + tree[0], tree[0].contains("Invertor Huawei"));
 
