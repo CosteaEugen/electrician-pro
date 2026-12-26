@@ -1,0 +1,8 @@
+
+be.electricianpro.app.WidgetTest:.
+
+Time: 35.058
+
+OK (1 test)
+
+
