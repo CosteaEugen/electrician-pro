@@ -1,6 +1,6 @@
 import type { Dict } from './i18n'
-import { ascii, stopsTable, type Cell, type Table } from './reportData'
-import { fmtDur, calc, chantierNames, parseDate } from './time'
+import { ascii, dayLabel, stopsTable, type Cell, type Table } from './reportData'
+import { fmtDur, calc, chantierNames, parseDate, isoWeek, weekStart, lastStop } from './time'
 import type { Item, Prep, TimeEntry } from './types'
 import fontUrl from '../assets/DejaVuSans.ttf?url'
 
@@ -105,4 +105,59 @@ export async function dailyReportPdf(date: string, entries: TimeEntry[], items: 
   p.doc.setFontSize(10); p.doc.line(14, Math.max(y + 20, 250), 90, Math.max(y + 20, 250)); p.doc.text(t.signature, 14, Math.max(y + 25, 255))
   pageNumbers(p, t)
   return p.doc.output('blob')
+}
+
+/** One-page-per-month timesheet ("fisa de pontaj"): summary boxes, grouped headers, a subtotal after every week, signature lines. */
+export async function timesheetPdf(list: TimeEntry[], label: string, t: Dict, opts: { overtimeMin?: number } = {}): Promise<Blob> {
+  const p = await newPdf(true); const { doc } = p
+  const W = doc.internal.pageSize.getWidth()
+  const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)
+  const total = sorted.reduce((s, e) => s + calc(e).total, 0)
+  const days = new Set(sorted.map(e => e.date)).size
+  // header band
+  doc.setFillColor(15, 23, 42); doc.rect(0, 0, W, 24, 'F')
+  doc.setTextColor(245, 184, 0); doc.setFontSize(18); doc.text(t.timesheetTitle, 14, 12)
+  doc.setTextColor(255); doc.setFontSize(11); doc.text(label.charAt(0).toUpperCase() + label.slice(1), 14, 19)
+  doc.setFontSize(8); doc.setTextColor(203, 213, 225); doc.text(`${t.appName}  ·  ${t.generatedOn} ${new Date().toLocaleString(t.locale)}`, W - 14, 19, { align: 'right' }); doc.setTextColor(0)
+  // summary boxes
+  const boxes: [string, string][] = [[t.total, fmtDur(total)], [t.daysWorked, String(days)], [t.avgPerDay, fmtDur(days ? Math.round(total / days) : 0)]]
+  if (opts.overtimeMin) boxes.push([t.overtime, fmtDur(opts.overtimeMin)])
+  const bw = 44, gap = 4
+  boxes.forEach(([k, v], i) => {
+    const x = 14 + i * (bw + gap)
+    doc.setFillColor(254, 243, 199); doc.setDrawColor(245, 184, 0); doc.roundedRect(x, 29, bw, 17, 2, 2, 'FD')
+    doc.setFontSize(8); doc.setTextColor(71, 85, 105); doc.text(k, x + 3, 34.5)
+    doc.setFontSize(14); doc.setTextColor(15, 23, 42); doc.text(v, x + 3, 42)
+  })
+  doc.setTextColor(0)
+  // table with grouped header and week subtotals
+  const C = (content: string, extra: Record<string, unknown> = {}) => ({ content: ascii(content), ...extra })
+  const h1 = [C(t.date, { rowSpan: 2 }), C(t.chantier, { rowSpan: 2 }), C(t.greenGroup, { colSpan: 2 }), C(t.siteGroup, { colSpan: 2 }), C(t.endOfDay, { rowSpan: 2 }), C(t.breakShort, { rowSpan: 2 }), C(t.total, { rowSpan: 2 })]
+  const h2 = [t.arrivalShort, t.departureShort, t.arrivalShort, t.departureShort].map(s => C(s))
+  type Row = (string | { content: string; colSpan?: number; styles?: Record<string, unknown> })[]
+  const body: Row[] = []
+  let wk = '', wkMin = 0, wkDays = 0
+  const flush = () => { if (!wk) return; body.push([{ content: ascii(`${t.week} ${isoWeek(wk)}  (${wkDays} ${t.days})`), colSpan: 8, styles: { halign: 'right', fillColor: [226, 232, 240] } }, { content: fmtDur(wkMin), styles: { halign: 'center', fillColor: [226, 232, 240] } }]); wkMin = 0; wkDays = 0 }
+  for (const e of sorted) {
+    const ws = weekStart(e.date); if (ws !== wk) { flush(); wk = ws }
+    const c = calc(e); wkMin += c.total; wkDays++
+    body.push([dayLabel(e.date, t), chantierNames(e), e.greenArrival ?? '', e.greenDeparture ?? '', e.chantierArrival ?? '', lastStop(e).departure ?? '', e.endOfDay ?? '', e.breakMin ? `${e.breakMin}` : '0', { content: fmtDur(c.total), styles: { fillColor: [254, 243, 199] } }].slice(0, 9) as Row)
+  }
+  flush()
+  body.push([{ content: ascii(`${t.total} ${label}`), colSpan: 8, styles: { halign: 'right', fillColor: [15, 23, 42], textColor: [245, 184, 0] } }, { content: fmtDur(total), styles: { halign: 'center', fillColor: [15, 23, 42], textColor: [245, 184, 0] } }])
+  p.table(doc, { startY: 52, head: [h1, h2] as never, body: body.map(r => r.map(c => typeof c === 'string' ? ascii(c) : c)) as never, theme: 'grid',
+    styles: { font: 'DejaVu', fontSize: 9.5, cellPadding: 2.2, lineColor: [203, 213, 225], lineWidth: 0.2, textColor: [15, 23, 42], valign: 'middle', halign: 'center' },
+    headStyles: { fillColor: [15, 23, 42], textColor: [245, 184, 0], font: 'DejaVu', fontStyle: 'normal', halign: 'center' },
+    columnStyles: { 0: { halign: 'left', cellWidth: 34 }, 1: { halign: 'left' } }, margin: { left: 14, right: 14, bottom: 30 }, rowPageBreak: 'avoid' })
+  // signatures on the last page
+  let y = lastY(p) + 18; const H = doc.internal.pageSize.getHeight()
+  if (y > H - 22) { doc.addPage(); y = 40 }
+  doc.setDrawColor(100); doc.setLineWidth(0.3)
+  doc.line(14, y, 84, y); doc.line(W - 84, y, W - 14, y)
+  doc.setFontSize(9); doc.text(t.signEmployee, 14, y + 5); doc.text(t.signManager, W - 84, y + 5)
+  // multiple chantiers on one day: extra detail page
+  const st = stopsTable(sorted, t)
+  if (st) { doc.addPage(); doc.setFontSize(13); doc.text(t.legsTitle, 14, 18); addTable(p, st, 22) }
+  pageNumbers(p, t)
+  return doc.output('blob')
 }

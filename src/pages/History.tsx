@@ -65,6 +65,14 @@ export default function History() {
       setMsg(t.exportedOk)
     } catch (e) { setMsg(`${t.syncErr}: ${e instanceof Error ? e.message : e}`) } finally { setBusy(false) }
   }
+  const sheet = async () => {
+    setBusy(true); setMsg(null)
+    try {
+      const R = await import('../lib/report')
+      await downloadFile(`fisa-pontaj-${month}.pdf`, await R.timesheetPdf(list, label, t, { overtimeMin: monthOvertime }), 'application/pdf')
+      setMsg(t.exportedOk)
+    } catch (e) { setMsg(`${t.syncErr}: ${e instanceof Error ? e.message : e}`) } finally { setBusy(false) }
+  }
   const daily = async () => {
     setBusy(true); setMsg(null)
     try {
@@ -116,6 +124,7 @@ export default function History() {
           {[...days].sort().map(([d, v]) => <Row key={d} a={parseDate(d).toLocaleDateString(t.locale, { weekday: 'short', day: 'numeric', month: 'short' })} b={fmtDur(v)} />)}</div>
       </>) : <Simple tb={tab === 'materials' ? itemsT : prepT} />}
 
+      {!cur.empty && tab === 'hours' && <button className="btn-primary w-full min-h-[52px]" disabled={busy} onClick={sheet}>📄 {t.exportSheet}</button>}
       {!cur.empty && (
         <div className="grid grid-cols-3 gap-2">
           <button className="btn-ghost !px-1 text-xs" disabled={busy} onClick={() => run('pdf')}>{t.exportPdf}</button>
