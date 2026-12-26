@@ -38,3 +38,8 @@ export interface Prep { forDate: string; chantier: string; notes: string; update
 export interface ListItem { name: string; qty?: number; unit?: Unit }
 export interface SavedList { id: string; kind: ItemKind; name: string; items: ListItem[]; updatedAt: number; deletedAt?: number }
 
+
+/** A picture taken on a chantier (stored on the phone, already shrunk). */
+export interface Photo { id: string; chantier: string; date: string; data: string; updatedAt: number; deletedAt?: number }
+/** Address of a chantier, for navigation. */
+export interface Site { name: string; address: string; updatedAt: number }

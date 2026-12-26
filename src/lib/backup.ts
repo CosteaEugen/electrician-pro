@@ -2,8 +2,8 @@ import { db } from './db'
 import { shouldApply } from './sync'
 
 /** Settings kept in the phone's storage. (The Supabase login is deliberately NOT included.) */
-const SETTING_KEYS = ['ep.lang', 'ep.theme', 'ep.reminders', 'ep.notifPrefs', 'ep.goal', 'ep.forgot', 'ep.widget']
-const TABLES = ['entries', 'items', 'preps', 'lists'] as const
+const SETTING_KEYS = ['ep.lang', 'ep.theme', 'ep.reminders', 'ep.notifPrefs', 'ep.goal', 'ep.forgot', 'ep.widget', 'ep.rate']
+const TABLES = ['entries', 'items', 'preps', 'lists', 'photos', 'sites'] as const
 export type BackupCounts = Record<(typeof TABLES)[number], number>
 const LAST = 'ep.lastBackup'
 const ls = () => (typeof localStorage === 'undefined' ? undefined : localStorage)
@@ -29,7 +29,7 @@ export async function restoreBackup(text: string): Promise<BackupCounts> {
   let b: { app?: string; data?: Record<string, unknown>; settings?: Record<string, string> }
   try { b = JSON.parse(text) } catch { throw new Error('invalidBackup') }
   if (b?.app !== 'electrician-pro' || typeof b.data !== 'object' || b.data === null) throw new Error('invalidBackup')
-  const counts = { entries: 0, items: 0, preps: 0, lists: 0 } as BackupCounts
+  const counts = { entries: 0, items: 0, preps: 0, lists: 0, photos: 0, sites: 0 } as BackupCounts
   for (const k of TABLES) {
     const rows = b.data[k]
     if (rows === undefined) continue

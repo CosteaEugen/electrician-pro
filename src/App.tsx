@@ -10,6 +10,8 @@ const ItemsPage = lazy(() => import('./pages/ItemsPage'))
 const Tomorrow = lazy(() => import('./pages/Tomorrow'))
 const Ohm = lazy(() => import('./pages/Ohm'))
 const Notifications = lazy(() => import('./pages/Notifications'))
+const Sites = lazy(() => import('./pages/Sites'))
+const Clients = lazy(() => import('./pages/Clients'))
 import { useReminderEngine } from './lib/useReminders'
 import { startAutoSync } from './lib/sync'
 import { startHaptics, syncSystemBars } from './lib/native'
@@ -73,6 +75,8 @@ export default function App() {
             <Route path="/tomorrow" element={<Tomorrow />} />
             <Route path="/ohm" element={<Ohm />} />
             <Route path="/notifications" element={<Notifications />} />
+            <Route path="/sites" element={<Sites />} />
+            <Route path="/clients" element={<Clients />} />
             <Route path="*" element={<Dashboard />} />
           </Routes>
           </Suspense>

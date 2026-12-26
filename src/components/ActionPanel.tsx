@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useI18n } from '../lib/i18n'
-import { pressAction, timeOf, type TimeKind } from '../lib/db'
+import { canUndo, pressAction, timeOf, undoLast, type TimeKind } from '../lib/db'
 import { lastStop, phaseOf } from '../lib/time'
 import { useOpenEntry, useRecent } from '../lib/hooks'
 
@@ -24,11 +24,13 @@ export default function ActionPanel() {
   const current = open ? lastStop(open).chantier : ''
   const shown = current && !name ? current : name
   const [next, setNext] = useState('')
+  const [undo, setUndo] = useState(canUndo())
   const atSite = phase === 'atChantier' || phase === 'returning'
 
   const runNext = async () => {
     const err = await pressAction('nextChantier', next)
     setMsg(err ? t[err as 'errAction'] as string : null)
+    setUndo(canUndo())
     if (!err) setNext('')
   }
   const run = async (k: TimeKind) => {
@@ -36,6 +38,7 @@ export default function ActionPanel() {
     if (existing && !confirm(t.overwriteQ(existing))) return
     const err = await pressAction(k, shown, Boolean(existing))
     setMsg(err ? t[err as 'errAction'] as string : null)
+    setUndo(canUndo())
     if (!err && k === 'finishDay') setName('')
   }
   return (
@@ -62,6 +65,7 @@ export default function ActionPanel() {
           </button>
         ))}
       </div>
+      {undo && <button type="button" className="btn-ghost w-full" onClick={async () => { const ok = await undoLast(); setUndo(false); setName(''); setMsg(ok ? null : t.undoFailed) }}>↶ {t.undoLast}</button>}
       {atSite && (
         <div className="space-y-2 rounded-xl border border-slate-300 p-3 dark:border-slate-700">
           <label htmlFor="next-chantier">{t.nextChantierName}</label>

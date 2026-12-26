@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeEach } from 'vitest'
-import { db, pressAction, openEntryToday, recentChantiers, entriesBetween, deleteEntry } from './db'
+import { db, pressAction, openEntryToday, recentChantiers, entriesBetween, deleteEntry , undoLast } from './db'
 import { fmtDate } from './time'
 
 beforeEach(async () => { await db.entries.clear() })
@@ -57,5 +57,18 @@ describe('next chantier (straight from one to the other)', () => {
   it('needs a first chantier before going to the next', async () => {
     await pressAction('startGreen', '')
     expect(await pressAction('nextChantier', 'B')).toBe('errNoChantierYet')
+  })
+})
+
+describe('undo last punch', () => {
+  it('removes a day it created and restores the previous state otherwise', async () => {
+    await db.entries.clear()
+    await pressAction('startGreen', 'A'); await pressAction('leaveGreen', 'A')
+    expect(await undoLast()).toBe(true)
+    const e = (await openEntryToday())!
+    expect(e.greenArrival).toBeTruthy(); expect(e.greenDeparture).toBeUndefined()
+    expect(await undoLast()).toBe(false) // only one step back
+    await db.entries.clear(); await pressAction('startGreen', 'A'); await undoLast()
+    expect(await openEntryToday()).toBeUndefined()
   })
 })

@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { TimeEntry, Item, Prep, SavedList } from './types'
+import type { TimeEntry, Item, Prep, SavedList, Photo, Site } from './types'
 import { fmtDate, fmtTime, stopsOf } from './time'
 
 class AppDB extends Dexie {
@@ -7,6 +7,8 @@ class AppDB extends Dexie {
   items!: Table<Item, string>
   preps!: Table<Prep, string>
   lists!: Table<SavedList, string>
+  photos!: Table<Photo, string>
+  sites!: Table<Site, string>
   constructor() {
     super('electrician-pro')
     this.version(1).stores({ entries: 'id, date, updatedAt' })
@@ -30,6 +32,7 @@ class AppDB extends Dexie {
       lists: 'id, kind, updatedAt',
       tech: null, // technical calculator removed
     })
+    this.version(5).stores({ photos: 'id, chantier, updatedAt', sites: 'name, updatedAt' })
   }
 }
 export const db = new AppDB()
@@ -100,6 +103,31 @@ function withTime(e: Partial<TimeEntry>, kind: TimeKind, t: string, name: string
  * 'nextChantier' goes straight from the current chantier to the next one: it stamps the departure here and the arrival there, same minute.
  */
 export async function pressAction(kind: ActionKind, chantier: string, force = false): Promise<string | null> {
+  const before = await openEntryToday()
+  const err = await stamp(kind, chantier, force)
+  if (!err) {
+    // remember the state before this press, so it can be taken back
+    const after = before ? await db.entries.get(before.id) : await openEntryToday()
+    if (after) lastPress = { id: after.id, at: after.updatedAt, before }
+  }
+  return err
+}
+
+let lastPress: { id: string; at: number; before?: TimeEntry } | undefined
+export const canUndo = () => lastPress !== undefined
+/** Takes back the last punch button. Does nothing if the entry was edited since. */
+export async function undoLast(): Promise<boolean> {
+  const u = lastPress
+  lastPress = undefined
+  if (!u) return false
+  const cur = await db.entries.get(u.id)
+  if (!cur || cur.deletedAt || cur.updatedAt !== u.at) return false
+  if (u.before) await saveEntry(u.before)
+  else await deleteEntry(u.id)
+  return true
+}
+
+async function stamp(kind: ActionKind, chantier: string, force: boolean): Promise<string | null> {
   const now = new Date(), date = fmtDate(now), t = fmtTime(now)
   const open = await openEntryToday()
   const name = chantier.trim()

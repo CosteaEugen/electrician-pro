@@ -8,6 +8,8 @@ export const NAV: NavItem[] = [
   { path: '/tomorrow', key: 'nav_tomorrow', icon: '☑' },
   { path: '/ohm', key: 'nav_ohm', icon: 'Ω' },
   { path: '/notifications', key: 'nav_notif', icon: '🔔' },
+  { path: '/sites', key: 'nav_sites', icon: '📷' },
   { path: '/history', key: 'nav_history', icon: '▤' },
+  { path: '/clients', key: 'nav_clients', icon: '👤' },
   { path: '/settings', key: 'nav_settings', icon: '⚙' },
 ]

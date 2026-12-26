@@ -161,3 +161,32 @@ export async function timesheetPdf(list: TimeEntry[], label: string, t: Dict, op
   pageNumbers(p, t)
   return doc.output('blob')
 }
+
+/** Report to hand to a client: hours on the chantier, description of the work, photos and the client's signature. */
+export async function clientReportPdf(o: { chantier: string; client: string; address: string; work: string; table: Table; photos: string[]; signature?: string; estimate?: string }, t: Dict): Promise<Blob> {
+  const p = await newPdf(false); const { doc } = p
+  const H = doc.internal.pageSize.getHeight()
+  let y = head(p, `${t.clientReport} - ${o.chantier}`, [o.client, o.address].filter(Boolean).join(' · '), t)
+  y = addTable(p, o.table, y, 9)
+  const room = (need: number) => { if (y + need > H - 16) { doc.addPage(); y = 18 } }
+  if (o.work.trim()) {
+    const lines = doc.splitTextToSize(ascii(o.work.trim()), 180) as string[]
+    room(14); doc.setFontSize(12); doc.text(t.workDone, 14, y); y += 6; doc.setFontSize(10)
+    for (const line of lines) { room(6); doc.text(line, 14, y); y += 5 }
+    y += 4
+  }
+  if (o.estimate) { room(14); doc.setFontSize(11); doc.text(`${t.estimate}: ${o.estimate}`, 14, y); y += 5; doc.setFontSize(8); doc.text(t.notInvoice, 14, y); y += 8 }
+  let x = 14
+  for (const data of o.photos) {
+    const im = doc.getImageProperties(data); const k = Math.min(88 / im.width, 66 / im.height); const w = im.width * k, h = im.height * k
+    if (y + 66 > H - 16) { doc.addPage(); y = 18; x = 14 }
+    doc.addImage(data, 'JPEG', x, y, w, h)
+    if (x > 14) { x = 14; y += 70 } else x = 108
+  }
+  if (x > 14) y += 70
+  room(34); doc.setFontSize(9); doc.text(t.clientSignature, 14, y + 5)
+  if (o.signature) doc.addImage(o.signature, 'PNG', 14, y + 7, 60, 22)
+  doc.setDrawColor(100); doc.line(14, y + 30, 84, y + 30)
+  pageNumbers(p, t)
+  return doc.output('blob')
+}
