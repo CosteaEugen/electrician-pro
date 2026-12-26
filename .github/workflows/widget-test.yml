@@ -2,6 +2,8 @@ name: Widget test (emulator)
 on:
   push:
     branches: [widget-test]
+permissions:
+  contents: write
 jobs:
   widget:
     runs-on: ubuntu-latest
@@ -35,3 +37,8 @@ jobs:
         with:
           name: widget-${{ matrix.api }}
           path: out/
+      - name: Publish results to a branch
+        if: always()
+        run: |
+          cd out && git init -q && git add -A && git -c user.name=ci -c user.email=ci@local commit -qm "widget results"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:widget-results-${{ matrix.api }}
