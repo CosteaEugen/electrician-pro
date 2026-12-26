@@ -41,6 +41,17 @@ public class FolderTest {
             File info = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "ElectricianPro/" + name + "/informatii.txt");
             assertTrue("file exists: " + info + " page: " + js(sc, "document.body.innerText"), info.exists());
             assertTrue(new String(Files.readAllBytes(info.toPath()), "UTF-8").contains("https://maps.app.goo.gl/abc"));
+
+            // back to the folder list, long-press (context menu) on the folder, refuse once, then accept
+            js(sc, "[...document.querySelectorAll('button')].find(b=>b.innerText.startsWith('\u2039')).click()");
+            Thread.sleep(1500);
+            String press = "[...document.querySelectorAll('button')].find(b=>b.innerText.includes('" + name + "')).dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))";
+            js(sc, "window.confirm=()=>false;" + press);
+            Thread.sleep(2000);
+            assertTrue("kept when refused", info.exists());
+            js(sc, "window.confirm=()=>true;" + press);
+            Thread.sleep(4000);
+            assertFalse("folder removed from the phone, page: " + js(sc, "document.body.innerText"), info.getParentFile().exists());
         }
     }
 }

@@ -27,6 +27,19 @@ export async function syncFolder(name: string, t: Dict): Promise<void> {
   }
 }
 
+/** Removes the chantier's folder from the app (address, notes, photos) and from the phone. The hours stay. */
+export async function deleteFolder(name: string): Promise<void> {
+  const now = Date.now()
+  await db.transaction('rw', db.sites, db.photos, async () => {
+    await db.photos.where('chantier').equals(name).modify({ data: '', deletedAt: now, updatedAt: now })
+    await db.sites.put({ name, address: '', notes: '', updatedAt: now, deletedAt: now })
+  })
+  if (!hasFolders()) return
+  const path = folderPath(name)
+  const exists = await Filesystem.stat({ path, directory: dir }).then(() => true, () => false)
+  if (exists) await Filesystem.rmdir({ path, directory: dir, recursive: true })
+}
+
 export async function saveInFolder(name: string, file: string, blob: Blob) {
   if (!hasFolders()) return
   const data = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob) })

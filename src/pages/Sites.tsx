@@ -5,7 +5,7 @@ import { useI18n } from '../lib/i18n'
 import { db } from '../lib/db'
 import { addPhoto, deletePhoto, photosOf } from '../lib/photos'
 import { useChantiers } from '../lib/useChantiers'
-import { folderPath, hasFolders, syncFolder } from '../lib/folder'
+import { deleteFolder, folderPath, hasFolders, syncFolder } from '../lib/folder'
 import { navTarget, parseShared } from '../lib/address'
 import type { Site } from '../lib/types'
 
@@ -33,7 +33,7 @@ export default function Sites() {
   }
   const save = async (name: string, patch: Partial<Site>) => {
     const cur = await db.sites.get(name)
-    await db.sites.put({ address: '', notes: '', ...cur, ...patch, name, updatedAt: Date.now() })
+    await db.sites.put({ address: '', notes: '', ...cur, ...patch, name, updatedAt: Date.now(), deletedAt: undefined })
     await mirror(name)
   }
   /** Opens (and creates) a chantier folder; a shared address is stored in it. */
@@ -43,9 +43,15 @@ export default function Sites() {
     const name = known.find(n => n.toLowerCase() === typed.toLowerCase()) ?? typed
     setFresh(''); setMsg(null)
     if (shared) { await save(name, { address: parseShared(shared) }); go('/sites', { replace: true }); setMsg(t.addressSaved) }
-    else if (!(await db.sites.get(name))) await save(name, {})
+    else { const cur = await db.sites.get(name); if (!cur || cur.deletedAt) await save(name, {}) }
     setOpen(name)
     if (shared) setAddress(parseShared(shared))
+  }
+  const remove = async (name: string) => {
+    if (!confirm(t.confirmDeleteFolder(name, counts[name] ?? 0))) return
+    setOpen(''); setMsg(null)
+    try { await deleteFolder(name); setMsg(t.folderDeleted(name)) }
+    catch (e) { setMsg(`${t.folderDeleteErr}: ${e instanceof Error ? e.message : e}`) }
   }
   const add = async (files: FileList | null) => {
     if (!files?.length || !open) return
@@ -75,9 +81,12 @@ export default function Sites() {
         <button className="btn-primary w-full" disabled={!fresh.trim()}>📁 {t.createFolder}</button>
       </form>
       <div className="grid grid-cols-2 gap-3">{known.map(n => (
-        <button key={n} type="button" onClick={() => void enter(n)} className="card min-h-[104px] text-left">
+        <button key={n} type="button" onClick={() => void enter(n)} onContextMenu={e => { e.preventDefault(); if (!shared) void remove(n) }}
+          className="card min-h-[104px] select-none text-left [-webkit-touch-callout:none]">
           <div className="text-3xl" aria-hidden>📁</div><div className="break-words font-bold">{n}</div>
           <div className="text-xs text-slate-500">{t.photos}: {counts[n] ?? 0}{sites.find(s => s.name === n)?.address ? ' · 📍' : ''}</div></button>))}</div>
+      {known.length > 0 && !shared && <p className="text-center text-xs text-slate-500">{t.holdToDelete}</p>}
+      {msg && <p role="status" className="rounded-lg bg-slate-200 p-3 text-sm dark:bg-slate-800">{msg}</p>}
     </div>
   )
 
@@ -106,6 +115,7 @@ export default function Sites() {
         <button id="save-folder" className="btn-primary w-full" onClick={async () => { setMsg(null); if (await mirror(open)) setMsg(t.folderSaved(folderPath(open))) }}>💾 {t.saveFolder}</button>
         <p className="text-xs text-slate-500">{t.folderHint(folderPath(open))}</p></div>}
       {msg && <p role="status" className="rounded-lg bg-slate-200 p-3 text-sm dark:bg-slate-800">{msg}</p>}
+      <button type="button" className="btn w-full bg-red-600 text-white" onClick={() => void remove(open)}>🗑 {t.deleteFolderBtn}</button>
       {photos.filter(p => p.id === big).map(p => (
         <div key={p.id} role="dialog" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/95 p-4">
           <img src={p.data} alt="" className="max-h-[70vh] max-w-full" />
