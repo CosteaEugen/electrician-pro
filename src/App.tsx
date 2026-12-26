@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { useI18n } from './lib/i18n'
 import { NAV } from './nav'
 import Dashboard from './pages/Dashboard'
@@ -15,6 +15,7 @@ const Clients = lazy(() => import('./pages/Clients'))
 import { useReminderEngine } from './lib/useReminders'
 import { startAutoSync } from './lib/sync'
 import { startHaptics, syncSystemBars } from './lib/native'
+import { takeShared } from './lib/shared'
 import Welcome from './components/Welcome'
 
 /** The 4 screens used every day; everything else is under "More". */
@@ -33,6 +34,14 @@ export default function App() {
   const { t, theme } = useI18n()
   useReminderEngine()
   useEffect(() => startHaptics(), [])
+  const go = useNavigate()
+  useEffect(() => {
+    // an address shared from Google Maps opens the chantier folders
+    const check = () => { if (!document.hidden) void takeShared().then(shared => { if (shared) go('/sites', { state: { shared } }) }) }
+    check()
+    document.addEventListener('visibilitychange', check)
+    return () => document.removeEventListener('visibilitychange', check)
+  }, [go])
   useEffect(() => syncSystemBars(theme), [theme])
   useEffect(() => startAutoSync(), [])
   const [menu, setMenu] = useState(false)

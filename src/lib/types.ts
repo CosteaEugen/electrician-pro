@@ -42,4 +42,4 @@ export interface SavedList { id: string; kind: ItemKind; name: string; items: Li
 /** A picture taken on a chantier (stored on the phone, already shrunk). */
 export interface Photo { id: string; chantier: string; date: string; data: string; updatedAt: number; deletedAt?: number }
 /** Address of a chantier, for navigation. */
-export interface Site { name: string; address: string; updatedAt: number }
+export interface Site { name: string; address: string; notes?: string; updatedAt: number }

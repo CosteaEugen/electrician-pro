@@ -5,6 +5,7 @@ import { photosOf } from '../lib/photos'
 import { chantierDetail } from '../lib/reportData'
 import { calc, chantierShares, fmtDur } from '../lib/time'
 import { downloadFile } from '../lib/files'
+import { saveInFolder } from '../lib/folder'
 import { useChantiers } from '../lib/useChantiers'
 import SignaturePad from '../components/SignaturePad'
 
@@ -35,6 +36,8 @@ export default function Clients() {
         photos: withPhotos ? (await photosOf(chantier)).map(p => p.data) : [],
         estimate: r > 0 ? `${fmtDur(min)} x ${r.toFixed(2)} EUR = ${(min / 60 * r).toFixed(2)} EUR` : undefined,
       }, t)
+      const file = `raport-client-${chantier.replace(/[^a-z0-9]+/gi, '-')}.pdf`
+      await saveInFolder(chantier, file, pdf).catch(() => { /* the share sheet below still works */ })
       await downloadFile(`raport-client-${chantier.replace(/[^a-z0-9]+/gi, '-')}.pdf`, pdf, 'application/pdf')
       setMsg(t.exportedOk)
     } catch (e) { setMsg(`${t.syncErr}: ${e instanceof Error ? e.message : e}`) } finally { setBusy(false) }
