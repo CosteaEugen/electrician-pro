@@ -49,7 +49,7 @@ public class WidgetTest {
             int id = host.allocateAppWidgetId();
             assertTrue("bind", mgr.bindAppWidgetIdIfAllowed(id, new ComponentName(ctx, ItemsWidgetProvider.class)));
             ctx.getSharedPreferences(ItemsWidgetProvider.PREFS, Context.MODE_PRIVATE).edit().putString("data",
-                    "{\"title\":\"Materiale\",\"count\":2,\"size\":\"M\",\"light\":false,\"empty\":\"Nimic\",\"items\":[{\"n\":\"Invertor Huawei\",\"s\":\"x1\"},{\"n\":\"Cablu solar 6mm\",\"s\":\"\"}]}").commit();
+                    "{\"title\":\"Materiale\",\"count\":2,\"size\":\"M\",\"light\":false,\"empty\":\"Nimic\",\"items\":[{\"id\":\"a\",\"n\":\"Invertor Huawei\",\"s\":\"x1\"},{\"id\":\"b\",\"n\":\"Cablu solar 6mm\",\"s\":\"\"}]}").commit();
             final AppWidgetHostView[] view = new AppWidgetHostView[1];
             sc.onActivity(a -> {
                 host.startListening();
@@ -71,6 +71,24 @@ public class WidgetTest {
             try (FileOutputStream out = new FileOutputStream(new File(ctx.getExternalFilesDir(null), "widget.png"))) { shot.compress(Bitmap.CompressFormat.PNG, 90, out); }
             assertEquals("rows in widget, tree:" + tree[0], 2, rows[0]);
             assertTrue("item text, tree:" + tree[0], tree[0].contains("Invertor Huawei"));
+
+            // tick the first row off, exactly like a finger tap on its circle
+            sc.onActivity(a -> ((ListView) view[0].findViewById(R.id.widget_list)).getChildAt(0).findViewById(R.id.widget_item_check).performClick());
+            Thread.sleep(6000);
+            sc.onActivity(a -> {
+                tree[0] = dump(view[0], 0);
+                rows[0] = ((ListView) view[0].findViewById(R.id.widget_list)).getChildCount();
+            });
+            Bitmap after = ui.takeScreenshot();
+            try (FileOutputStream out = new FileOutputStream(new File(ctx.getExternalFilesDir(null), "widget.png"))) { after.compress(Bitmap.CompressFormat.PNG, 90, out); }
+            assertEquals("rows after tick, tree:" + tree[0], 1, rows[0]);
+            assertFalse("ticked item still shown, tree:" + tree[0], tree[0].contains("Invertor Huawei"));
+            assertTrue("app data must not change", ctx.getSharedPreferences(ItemsWidgetProvider.PREFS, Context.MODE_PRIVATE).getString("data", "").contains("Invertor Huawei"));
+
+            sc.onActivity(a -> view[0].findViewById(R.id.widget_restore).performClick());
+            Thread.sleep(6000);
+            sc.onActivity(a -> rows[0] = ((ListView) view[0].findViewById(R.id.widget_list)).getChildCount());
+            assertEquals("rows after restore", 2, rows[0]);
         }
     }
 }

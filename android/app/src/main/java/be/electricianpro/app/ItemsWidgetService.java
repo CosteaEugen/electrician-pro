@@ -36,9 +36,11 @@ public class ItemsWidgetService extends RemoteViewsService {
                 light = o.optBoolean("light", false);
                 JSONArray a = o.optJSONArray("items");
                 if (a == null) return;
+                java.util.Set<String> gone = ItemsWidgetProvider.hidden(ctx);
                 for (int i = 0; i < a.length(); i++) {
                     JSONObject it = a.getJSONObject(i);
-                    rows.add(new String[] { it.optString("n"), it.optString("s") });
+                    if (gone.contains(it.optString("id"))) continue;
+                    rows.add(new String[] { it.optString("n"), it.optString("s"), it.optString("id") });
                 }
             } catch (Exception ignored) { }
         }
@@ -66,7 +68,8 @@ public class ItemsWidgetService extends RemoteViewsService {
             v.setTextColor(R.id.widget_item_sub, light ? 0xFF64748B : 0xFF94A3B8);
             v.setTextViewTextSize(R.id.widget_item_sub, android.util.TypedValue.COMPLEX_UNIT_SP, sz[3]);
             v.setViewVisibility(R.id.widget_item_sub, (r[1].isEmpty() || compact) ? View.GONE : View.VISIBLE);
-            v.setOnClickFillInIntent(R.id.widget_item_root, new Intent());
+            v.setTextColor(R.id.widget_item_check, light ? 0xFFB45309 : 0xFFF5B800);
+            v.setOnClickFillInIntent(R.id.widget_item_check, new Intent().putExtra(ItemsWidgetProvider.EXTRA_ITEM, r[2]));
             return v;
         }
 

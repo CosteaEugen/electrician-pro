@@ -20,6 +20,7 @@ export function widgetPayload(items: Item[], t: Dict, now = new Date(), prefs: W
   return {
     title: `⚡ ${t.materials}`, count: list.length, size: prefs.size, light: prefs.light, empty: t.widgetEmpty,
     items: list.map(i => ({
+      id: i.id,
       n: i.name,
       s: [day(i.forDate), i.qty ? t.qtyText(i.qty, i.unit!) : '', i.remindAt ? `🔔 ${pad(new Date(i.remindAt).getHours())}:${pad(new Date(i.remindAt).getMinutes())}` : ''].filter(Boolean).join(' · '),
     })),

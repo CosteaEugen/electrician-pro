@@ -14,6 +14,7 @@ public class ItemsWidgetPlugin extends Plugin {
         String json = call.getString("json", "{}");
         Context c = getContext();
         c.getSharedPreferences(ItemsWidgetProvider.PREFS, Context.MODE_PRIVATE).edit().putString("data", json).apply();
+        ItemsWidgetProvider.pruneHidden(c);
         ItemsWidgetProvider.refresh(c);
         call.resolve();
     }

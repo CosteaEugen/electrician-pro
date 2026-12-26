@@ -40,4 +40,13 @@
             android:textColor="#94A3B8"
             android:textSize="11sp" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/widget_item_check"
+        android:layout_width="44dp"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:text="○"
+        android:textColor="#F5B800"
+        android:textSize="24sp" />
 </LinearLayout>
